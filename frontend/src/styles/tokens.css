@@ -1,0 +1,15 @@
+@theme {
+  --font-sans: 'Reddit Sans Variable', sans-serif;
+  --font-display: 'Archivo Variable', sans-serif;
+  --font-mono: 'Source Code Pro Variable', monospace;
+  --color-paper: #f7f5f0;
+  --color-subtle: #efece4;
+  --color-accent: #ffe17c;
+  --color-pressed: #e1c563;
+  --color-rose: #ffdad6;
+  --color-mint: #d4f7c5;
+  --color-cyan: #cbf9ff;
+  --shadow-hard: 4px 4px 0 #000;
+  --shadow-small: 2px 2px 0 #000;
+}
+:root { --line: 2px solid black; --corner: 8px }

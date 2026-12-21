@@ -1,0 +1,67 @@
+Using existing test database for alias 'default' ('nexus_test')...
+test_attempt_audit_trail_and_current_assignment (tests.test_acceptance.AcceptanceTests.test_attempt_audit_trail_and_current_assignment) ... ok
+test_kolkata_midnight_changes_filter_and_dashboard (tests.test_acceptance.AcceptanceTests.test_kolkata_midnight_changes_filter_and_dashboard) ... ok
+test_non_assignee_and_outsider_writes (tests.test_acceptance.AcceptanceTests.test_non_assignee_and_outsider_writes) ... ok
+test_frozen_contract (tests.test_acceptance.DemoAndContractTests.test_frozen_contract) ... ok
+test_local_guard (tests.test_acceptance.DemoAndContractTests.test_local_guard) ... ok
+test_mentor_seed_repeatable_and_scoped (tests.test_acceptance.DemoAndContractTests.test_mentor_seed_repeatable_and_scoped) ... ok
+test_credentials (tests.test_auth.AuthTests.test_credentials) ... ok
+test_csrf_on_every_post (tests.test_auth.AuthTests.test_csrf_on_every_post) ... ok
+test_disabled_user (tests.test_auth.AuthTests.test_disabled_user) ... ok
+test_empty_body_and_expired_access (tests.test_auth.AuthTests.test_empty_body_and_expired_access) ... ok
+test_invalid_tokens (tests.test_auth.AuthTests.test_invalid_tokens) ... ok
+test_lifecycle (tests.test_auth.AuthTests.test_lifecycle) ... ok
+test_registration (tests.test_auth.AuthTests.test_registration) ... ok
+test_throttle_and_cache_failure (tests.test_auth.AuthTests.test_throttle_and_cache_failure) ... ok
+test_email_constraint_and_hashing (tests.test_foundation.UserDatabaseTests.test_email_constraint_and_hashing) ... ok
+test_bad_inputs_and_activity_scope (tests.test_reads.ReadTests.test_bad_inputs_and_activity_scope) ... ok
+test_counts_and_role_isolation (tests.test_reads.ReadTests.test_counts_and_role_isolation) ... ok
+test_creation_and_membership_invalidation (tests.test_reads.ReadTests.test_creation_and_membership_invalidation) ... ok
+test_filter_scope_and_ordering (tests.test_reads.ReadTests.test_filter_scope_and_ordering) ... ok
+test_midnight_and_cache_outage (tests.test_reads.ReadTests.test_midnight_and_cache_outage) ... ok
+test_no_per_row_queries (tests.test_reads.ReadTests.test_no_per_row_queries) ... ok
+test_real_cache_keys_ttl_query_counts_and_demotion (tests.test_reads.ReadTests.test_real_cache_keys_ttl_query_counts_and_demotion) ... ok
+test_schema_and_docs (tests.test_reads.ReadTests.test_schema_and_docs) ... ok
+test_task_invalidation_and_rollback (tests.test_reads.ReadTests.test_task_invalidation_and_rollback) ... ok
+test_throttle_boundaries_and_shared_store (tests.test_reads.ReadTests.test_throttle_boundaries_and_shared_store) ... ok
+test_admin_assignee_and_orphan_guard (tests.test_tasks.TaskTests.test_admin_assignee_and_orphan_guard) ... ok
+test_crud_scope_and_activity (tests.test_tasks.TaskTests.test_crud_scope_and_activity) ... ok
+test_database_guards (tests.test_tasks.TaskTests.test_database_guards) ... ok
+test_failed_review_log_rolls_back (tests.test_tasks.TaskTests.test_failed_review_log_rolls_back) ... ok
+test_reassign_and_remove (tests.test_tasks.TaskTests.test_reassign_and_remove) ... ok
+test_rejections_resubmissions_and_terminal_approval (tests.test_tasks.TaskTests.test_rejections_resubmissions_and_terminal_approval) ... ok
+test_two_workspaces_same_actor_and_foreign_attempt (tests.test_tasks.TaskTests.test_two_workspaces_same_actor_and_foreign_attempt) ... ok
+test_validation_and_foreign_ids (tests.test_tasks.TaskTests.test_validation_and_foreign_ids) ... ok
+test_workflow_quota_shared_across_actions (tests.test_tasks.TaskTests.test_workflow_quota_shared_across_actions) ... ok
+test_atomic_rollback (tests.test_workspaces.WorkspaceTests.test_atomic_rollback) ... ok
+test_creation_and_scoping (tests.test_workspaces.WorkspaceTests.test_creation_and_scoping) ... ok
+test_current_role_even_for_superuser (tests.test_workspaces.WorkspaceTests.test_current_role_even_for_superuser) ... ok
+test_filtered_prefetch_constant_queries (tests.test_workspaces.WorkspaceTests.test_filtered_prefetch_constant_queries) ... ok
+test_last_active_admin (tests.test_workspaces.WorkspaceTests.test_last_active_admin) ... ok
+test_seed_is_repeatable (tests.test_workspaces.WorkspaceTests.test_seed_is_repeatable) ... Not Found: /api/v1/workspaces/268/
+ok
+test_validation_and_database_constraints (tests.test_workspaces.WorkspaceTests.test_validation_and_database_constraints) ... ok
+test_api_defaults (tests.test_foundation.FoundationTests.test_api_defaults) ... ok
+test_user_defaults (tests.test_foundation.FoundationTests.test_user_defaults) ... ok
+test_approve_vs_approve (tests.test_tasks.ReviewRaceTests.test_approve_vs_approve) ... ok
+test_approve_vs_reject (tests.test_tasks.ReviewRaceTests.test_approve_vs_reject) ... ok
+test_reject_vs_reject (tests.test_tasks.ReviewRaceTests.test_reject_vs_reject) ... ok
+test_concurrent_admin_self_demotions (tests.test_workspaces.MembershipRaceTests.test_concurrent_admin_self_demotions) ... ok
+
+----------------------------------------------------------------------
+Ran 47 tests in 41.146s
+
+OK
+Preserving test database for alias 'default' ('nexus_test')...
+Found 47 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: common, dashboard, django_filters, drf_spectacular, drf_spectacular_sidecar, messages, rest_framework, staticfiles
+  Apply all migrations: accounts, activity, auth, contenttypes, sessions, tasks, token_blacklist, workspaces
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  No migrations to apply.
+System check identified no issues (0 silenced).
+Created workspace 268. demo_eve remains outside.
+Demo already present in workspace 268.

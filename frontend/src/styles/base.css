@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo";
+@import "@fontsource-variable/reddit-sans";
+@import "@fontsource-variable/source-code-pro";
+@import "./tokens.css";
+@import "./workspace.css";
+
+@layer base {
+  html { scroll-padding-top: 6rem }
+  body { background: var(--color-paper); font: 500 14px/1.45 var(--font-sans); overflow-wrap: anywhere }
+  main:focus { outline: none }
+  :focus-visible { outline: 3px solid black; outline-offset: 3px; box-shadow: 0 0 0 4px var(--color-accent) }
+  h1,h2,h3 { font-family: var(--font-display); font-weight: 800; line-height: 1.22; letter-spacing: -.02em }
+  h1 { font-size: 28px }
+  h2 { font-size: 22px }
+  h3 { font-size: 18px }
+  h1 + p { color: #4a463e; margin-top: 4px }
+  a { font-weight: 700; text-decoration: underline 2px; text-underline-offset: 4px }
+  a:hover { text-decoration-color: var(--color-pressed) }
+  label { display: grid; gap: 4px; font-weight: 700 }
+  fieldset { min-width: 0; display: grid; gap: 16px }
+  input,select,textarea { min-width: 0; width: 100%; border: var(--line); border-radius: 6px; background: white; padding: 8px 12px; font-weight: 500; min-height: 40px }
+  textarea { min-height: 104px }
+  input::placeholder { color: #615d54 }
+  button,.primary,.secondary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: var(--line); padding: 8px 16px; background: white; font-weight: 700; text-transform: capitalize; border-radius: 6px; box-shadow: var(--shadow-small); cursor: pointer; text-decoration: none; transition: transform 100ms, box-shadow 100ms; width: fit-content; max-width: 100% }
+  button:hover:enabled,.secondary:hover { background: var(--color-subtle) }
+  .primary { background: var(--color-accent); box-shadow: var(--shadow-hard) }
+  .primary:hover:enabled,a.primary:hover { background: var(--color-pressed) }
+  .danger { background: var(--color-rose); color: #690005 }
+  button:active:enabled,.primary:active,.secondary:active { transform: translate(2px,2px); box-shadow: none }
+  button:disabled { cursor: not-allowed; color: #59564f; background: var(--color-subtle); border-color: #797568; box-shadow: none }
+  time { font: 600 12px/1.45 var(--font-mono); color: #4a463e }
+  [role=alert],p[role=status] { border: var(--line); padding: 12px; border-radius: 6px; background: var(--color-subtle); font-weight: 700 }
+  [role=alert] { background: var(--color-rose); color: #690005 }
+  :empty[role=status],fieldset > div:empty { display: none }
+  dialog { margin: auto; width: min(30rem,92vw); max-height: 90dvh; padding: 24px; border: var(--line); border-radius: var(--corner); box-shadow: 6px 6px black }
+  dialog::backdrop { background: #0007 }
+  dialog > div { margin-bottom: 20px }
+  dialog:has(fieldset:disabled) button[aria-label=Close] { visibility: hidden }
+  @media(max-width:767px) { input,select,textarea { font-size: 16px } }
+  @media(prefers-reduced-motion:reduce) { * { transition: none !important } }
+}
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap }
+.card,.settings form,.actions section,.metric,.filterbar,[aria-label="Task filters"],.tablebox,.directory,.content > .timeline,.content > p:not([role]) {
+  padding: 24px; border: var(--line); border-radius: var(--corner); background: white; box-shadow: var(--shadow-hard); min-width: 0
+}
+.card,.actions section,.settings,.content,main:not(:has(> .top)) { display: flex; flex-direction: column; gap: 24px }
+.content, main:not(:has(> .top)),.bar { width: 100%; max-width: 80rem; margin-inline: auto; padding: 32px 24px }
+.brand,.brand > span,.avatar,.identity,.switcher { display: inline-flex; align-items: center; gap: 8px }
+.brand { font: 800 22px var(--font-display); letter-spacing: -.04em }
+.brand > span,.avatar { border: var(--line); background: var(--color-accent); justify-content: center; width: 32px; height: 32px; flex: none; border-radius: 6px; box-shadow: var(--shadow-small) }
+.avatar { border-radius: 50%; font-size: 12px; font-weight: 800; box-shadow: none }
+.account { min-height: 100dvh; justify-content: center; align-items: center }
+.account .card { width: min(100%,448px); padding: 32px; box-shadow: 6px 6px black }
+.account .brand { font-size: 28px }
+.account .brand > span { width: 40px; height: 40px }
+.account .primary { width: 100%; margin-top: 4px }
+.account a { text-align: center }
+.account [name=password] { padding-right: 48px }
+.eye { position: absolute; right: 5px; bottom: 4px; padding: 6px; border: none; box-shadow: none }
+.top { position: sticky; top: 0; z-index: 10; border-bottom: var(--line); background: white }
+.bar { display: flex; align-items: center; padding-block: 14px; gap: 16px; font-size: 12px; font-weight: 700 }
+.bar a { text-decoration: none; display: flex; align-items: center }
+.identity,.switcher { border: var(--line); background: var(--color-subtle); padding: 5px 10px; border-radius: 6px; max-width: 164px; min-width: 0 }
+.identity { margin-left: auto; border-radius: 30px; padding: 4px 10px; max-width: 134px }
+.identity .avatar { width: 22px; height: 22px; font-size: 10px }
+#navigation { display: flex; gap: 4px; flex-wrap: wrap }
+#navigation a,.logout { border: 2px solid transparent; border-radius: 4px; padding: 6px 10px; text-transform: capitalize; white-space: nowrap }
+#navigation a:not([aria-current]):hover { background: var(--color-subtle); border-color: black }
+#navigation [aria-current] { border-color: black; background: var(--color-accent); box-shadow: var(--shadow-small) }
+.logout { border-color: black }
+.menu { display: none }
+@media(max-width:1150px) { html { scroll-padding-top: 12rem } }
+@media(max-width:1150px) {
+  .bar { flex-wrap: wrap; gap: 8px }
+  .menu { display: flex; order: 2; padding: 5px }
+  #navigation { display: none; order: 3; width: 100%; padding: 6px 0 }
+  #navigation[data-open=true] { display: flex }
+  #navigation a { border-color: black }
+}
+@media(max-width:767px) {
+  .identity { display: none }
+  .logout { margin-left: auto }
+  .switcher { max-width: min(30vw,158px); padding: 6px }
+  .bar,.content,main:not(:has(> .top)) { padding-inline: 16px }
+  .brand { font-size: 18px }
+  .card,.account .card,.settings form,.actions section { padding: 16px; gap: 16px }
+  .content { padding-block: 24px }
+}
+@media(max-width:400px) {
+  .bar:has(.switcher) .brand { font-size: 0; gap: 0 }
+}

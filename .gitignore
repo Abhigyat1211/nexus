@@ -1,0 +1,27 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+frontend/test-results/
+.env.*
+!.env.example
+*.log
+
+# Local design exports and personal presentation material
+/design/
+/docs/Nexus_Interview_Guide.docx
+
+# Local editor, test and database artifacts
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.coverage
+coverage/
+*.sqlite3
+*.dump
+*.pem
+*.key

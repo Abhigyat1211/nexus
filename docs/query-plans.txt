@@ -1,0 +1,84 @@
+Using existing test database for alias 'default'...
+.
+----------------------------------------------------------------------
+Ran 1 test in 11.144s
+
+OK
+Preserving test database for alias 'default'...
+Found 1 test(s).
+System check identified no issues (0 silenced).
+/api/v1/workspaces/ rows 1 SQL 4
+/api/v1/workspaces/ rows 20 SQL 4
+/api/v1/workspaces/134/members/ rows 1 SQL 4
+/api/v1/workspaces/134/members/ rows 20 SQL 4
+/api/v1/workspaces/134/tasks/ rows 1 SQL 4
+/api/v1/workspaces/134/tasks/ rows 20 SQL 4
+/api/v1/workspaces/134/activity/ rows 1 SQL 4
+/api/v1/workspaces/134/activity/ rows 20 SQL 4
+admin cold SQL 4 aggregates 2
+admin warm SQL 2 aggregates 0
+member cold SQL 3 aggregates 1
+member warm SQL 2 aggregates 0
+profile_admin
+Limit  (cost=0.57..3.57 rows=20 width=292) (actual time=0.040..0.091 rows=20 loops=1)
+  Buffers: shared hit=45
+  ->  Nested Loop  (cost=0.57..150.59 rows=1000 width=292) (actual time=0.039..0.087 rows=20 loops=1)
+        Buffers: shared hit=45
+        ->  Nested Loop  (cost=0.42..122.80 rows=1000 width=193) (actual time=0.033..0.050 rows=20 loops=1)
+              Buffers: shared hit=5
+              ->  Index Scan using task_ws_recent on tasks_task  (cost=0.28..98.15 rows=1000 width=94) (actual time=0.018..0.021 rows=20 loops=1)
+                    Index Cond: (workspace_id = 134)
+                    Buffers: shared hit=3
+              ->  Memoize  (cost=0.15..0.18 rows=1 width=99) (actual time=0.001..0.001 rows=1 loops=20)
+                    Cache Key: tasks_task.created_by_id
+                    Cache Mode: logical
+                    Hits: 19  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                    Buffers: shared hit=2
+                    ->  Index Scan using accounts_user_pkey on accounts_user  (cost=0.14..0.17 rows=1 width=99) (actual time=0.006..0.006 rows=1 loops=1)
+                          Index Cond: (id = tasks_task.created_by_id)
+                          Buffers: shared hit=2
+        ->  Memoize  (cost=0.15..0.18 rows=1 width=99) (actual time=0.001..0.001 rows=1 loops=20)
+              Cache Key: tasks_task.assigned_to_id
+              Cache Mode: logical
+              Hits: 0  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 5kB
+              Buffers: shared hit=40
+              ->  Index Scan using accounts_user_pkey on accounts_user t4  (cost=0.14..0.17 rows=1 width=99) (actual time=0.001..0.001 rows=1 loops=20)
+                    Index Cond: (id = tasks_task.assigned_to_id)
+                    Buffers: shared hit=40
+Planning:
+  Buffers: shared hit=156
+Planning Time: 8.252 ms
+Execution Time: 0.155 ms
+reader0
+Limit  (cost=24.97..25.02 rows=20 width=292) (actual time=0.187..0.190 rows=20 loops=1)
+  Buffers: shared hit=18
+  ->  Sort  (cost=24.97..25.10 rows=50 width=292) (actual time=0.186..0.188 rows=20 loops=1)
+        Sort Key: tasks_task.created_at DESC, tasks_task.id DESC
+        Sort Method: top-N heapsort  Memory: 45kB
+        Buffers: shared hit=18
+        ->  Hash Join  (cost=5.99..23.64 rows=50 width=292) (actual time=0.067..0.139 rows=50 loops=1)
+              Hash Cond: (tasks_task.created_by_id = t4.id)
+              Buffers: shared hit=18
+              ->  Nested Loop  (cost=4.54..22.04 rows=50 width=193) (actual time=0.035..0.089 rows=50 loops=1)
+                    Buffers: shared hit=17
+                    ->  Seq Scan on accounts_user  (cost=0.00..1.25 rows=1 width=99) (actual time=0.005..0.006 rows=1 loops=1)
+                          Filter: (id = 295)
+                          Rows Removed by Filter: 19
+                          Buffers: shared hit=1
+                    ->  Bitmap Heap Scan on tasks_task  (cost=4.54..20.29 rows=50 width=94) (actual time=0.029..0.073 rows=50 loops=1)
+                          Recheck Cond: (assigned_to_id = 295)
+                          Filter: ((deleted_at IS NULL) AND (workspace_id = 134))
+                          Heap Blocks: exact=15
+                          Buffers: shared hit=16
+                          ->  Bitmap Index Scan on tasks_task_assigned_to_id_e8821f61  (cost=0.00..4.53 rows=50 width=0) (actual time=0.018..0.018 rows=50 loops=1)
+                                Index Cond: (assigned_to_id = 295)
+                                Buffers: shared hit=1
+              ->  Hash  (cost=1.20..1.20 rows=20 width=99) (actual time=0.025..0.025 rows=20 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on accounts_user t4  (cost=0.00..1.20 rows=20 width=99) (actual time=0.017..0.018 rows=20 loops=1)
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.421 ms
+Execution Time: 0.251 ms

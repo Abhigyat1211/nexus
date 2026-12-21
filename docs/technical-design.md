@@ -81,7 +81,7 @@ On every protected request the backend authenticates the user, identifies the wo
 | Relational persistence | PostgreSQL | FK and unique/check constraints, transactional row locking, indexes, aggregate queries |
 | Cache / request quotas | Redis via Django cache backend | Fast temporary dashboard results, shared throttle counters across worker processes |
 | Filtering and documentation | django-filter, drf-spectacular | Explicit filter validation and OpenAPI/Swagger contract |
-| Development and delivery | Git, GitHub, optional local Docker Compose for PostgreSQL/Redis | Versioned migrations, reproducible setup, integration checks |
+| Development and delivery | Git, GitHub, native PostgreSQL and Memurai (Redis) | Versioned migrations, reproducible setup, integration checks |
 | UI utilities | Lucide React; Recharts only if charts help | Consistent icons and optional meaningful charts |
 
 I will pin compatible dependency versions and commit the dependency files rather than assume unverified package version compatibility. PostgreSQL is used in development and tests for the concurrency feature; SQLite is not a substitute for locking tests. Redis does not replace the database. If future requirements justify distributed services, the module boundaries are a reasonable starting point, but the initial application is a modular monolith.
@@ -778,7 +778,7 @@ nexus/
   README.md
   .gitignore
   .env.example
-  compose.yaml                 # optional local Postgres + Redis
+  .env                         # local connection settings, ignored by Git
   docs/
     technical-design.md
     api-notes.md

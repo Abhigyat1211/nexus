@@ -1,0 +1,82 @@
+/* Shared workspace surfaces and real API enum labels. */
+.tag { display: inline-block; width: fit-content; font-size: 12px; font-weight: 800; letter-spacing: .02em; padding: 3px 8px; border: var(--line); border-radius: 4px; background: var(--color-subtle); white-space: nowrap }
+:is(.tag[data-value=HIGH],.tag[data-value=REJECTED],.metric[data-key=overdue]) { background: var(--color-rose); color: #690005 }
+.tag[data-value=LOW] { background: #f4ede2 }
+.tag[data-value=IN_PROGRESS] { background: var(--color-cyan); color: #00363b }
+.tag[data-value=APPROVED] { background: var(--color-mint); color: #0f3806 }
+.tag:is([data-value=SUBMITTED],[data-value=MEDIUM],[data-value=PENDING],[data-value=ADMIN]),.metric[data-key=awaiting_approval] { background: var(--color-accent) }
+.workspace.card { position: relative; gap: 12px; min-height: 148px; transition: transform 100ms }
+.workspace a { font: 700 20px var(--font-display); text-decoration: none }
+.workspace a::after { content: ''; position: absolute; inset: 0 }
+.workspace:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px black }
+.workspace:focus-within { outline: 3px solid black; outline-offset: 4px }
+.settings,.taskform { width: min(100%,56rem); margin: auto }
+.settings h1 + p { margin-top: -20px }
+.settings textarea { min-height: 150px }
+dl .metric,.mini { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 16px }
+dt { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; text-transform: uppercase; font-weight: 750; letter-spacing: .03em }
+dd { font: 800 40px/1.1 var(--font-display); letter-spacing: -.025em }
+.mini { background: var(--color-subtle); border: var(--line); border-radius: 6px; padding: 12px }
+.mini dd { font-size: 26px }
+.assignments { border: var(--line); border-radius: 6px }
+.assignments li { padding: 10px }
+.assignments li + li { border-top: var(--line) }
+.assignments a { text-decoration: none }
+.assignments a:hover { text-decoration: underline }
+.mini[data-key=pending] { background: var(--color-cyan) }
+.mini[data-key=awaiting_approval] { background: var(--color-accent) }
+.mini[data-key=completed] { background: var(--color-mint) }
+.timeline li { display: flex; gap: 12px; align-items: flex-start; padding-block: 16px }
+.timeline li:first-child { padding-top: 0 }
+.timeline li:last-child { padding-bottom: 0 }
+.timeline li + li,.card article + article { border-top: 2px solid #ddd8cf }
+.timeline time { display: block; margin: 4px 0 }
+.timeline p { color: #4a463e }
+.prose-text { white-space: pre-wrap }
+.latest h2 { background: var(--color-accent); border-bottom: var(--line); margin: -24px -24px 0; padding: 16px 24px; border-radius: 6px 6px 0 0 }
+@media(max-width:767px) { .latest h2 { margin: -16px -16px 0; padding: 12px 16px } }
+.actions section,.card article { display: grid; gap: 12px }
+.card article + article { padding-top: 16px }
+.actions article,.prose-text { background: var(--color-subtle); padding: 12px; border-radius: 6px }
+.actions article .prose-text { padding: 0 }
+.filterbar.row { align-items: end; padding: 16px }
+.content [aria-label="Task filters"] { padding: 16px; display: flex; align-items: end; gap: 12px; flex-wrap: wrap }
+.filters { display: contents }
+.filters > *,.filterbar > div { flex: 1 1 154px; min-width: 0 }
+.filters > label { flex-basis: 240px }
+.filters label,.filterbar label { font-size: 12px }
+.content .tablebox,.content .directory { padding: 0; overflow: clip }
+table { width: 100%; text-align: left }
+th,td,.columns { padding: 16px }
+th { white-space: nowrap }
+th,.directory > div { background: var(--color-subtle); font-weight: 800; text-transform: uppercase; letter-spacing: .03em; font-size: 12px }
+tr,.columns { border-bottom: var(--line) }
+tbody tr:last-child,.columns:last-child { border-bottom: none }
+tbody tr:hover,article.columns:hover { background: #fffbeb }
+td:first-child a { font: 700 16px var(--font-display); text-decoration: none }
+td:first-child a:hover { text-decoration: underline }
+td:last-child a,.columns button { font-size: 13px; padding: 6px 12px; white-space: nowrap }
+.columns { display: grid; grid-template-columns: 1.3fr .7fr 1fr 1.2fr; gap: 12px; align-items: center }
+.columns .primary { background: white; box-shadow: var(--shadow-small) }
+nav[aria-label=Pagination] { justify-content: center; font-size: 13px; font-weight: 700; padding-bottom: 6px }
+@media(max-width:900px) {
+  td,th { padding: 10px 8px }
+  td:last-child a { padding-inline: 6px }
+  th { font-size: 11px }
+  td time { font-size: 11px }
+}
+@media(max-width:767px) {
+  dl .metric,.mini { padding: 12px }
+  dd { font-size: 30px }
+  .content .tablebox,.content .directory { background: transparent; border: none; overflow: visible; box-shadow: none }
+  /* The same rows become cards, keeping one set of actions and links. */
+  table,tbody,.content .directory { display: grid; gap: 16px }
+  thead,.directory > div { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
+  tbody tr,tbody tr:last-child,article.columns,article.columns:last-child { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 16px; border: var(--line); background: white; box-shadow: var(--shadow-hard); border-radius: var(--corner) }
+  td { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 }
+  td[data-label]::before { content: attr(data-label); font-weight: 700 }
+  td:last-child a { width: 100%; justify-content: center }
+  .filters > * { flex-basis: 125px }
+  .filters > label { flex-basis: 100% }
+  nav[aria-label=Pagination] button { padding: 8px }
+}
