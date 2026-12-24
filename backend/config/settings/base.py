@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 if sys.argv[1:2] == ["test"] and os.environ.get("DJANGO_SETTINGS_MODULE") != "config.settings.test":
     raise ImproperlyConfigured("Run tests with --settings=config.settings.test only.")
 # Deployment environment variables take precedence over local development values.
-if os.environ.get("DJANGO_SETTINGS_MODULE") != "config.settings.prod":
+if os.environ.get("DJANGO_SETTINGS_MODULE") in {"config.settings.dev", "config.settings.test"}:
     load_dotenv(BASE_DIR.parent / ".env", interpolate=False)
 
 

@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 from .base import *
 
 DEBUG = False
+_RENDER = os.environ.get("DJANGO_SETTINGS_MODULE") == "config.settings.render"
 ALLOWED_HOSTS = [host.strip().lower() for host in required("DJANGO_ALLOWED_HOSTS").split(",")]
 if any(not host or host.startswith(".") or any(c in host for c in "*/:@ ") for host in ALLOWED_HOSTS):
     raise ImproperlyConfigured("List explicit production DNS names.")
@@ -28,14 +29,15 @@ targets = set()
 for address in redis_urls:
     url = urlsplit(address)
     db = url.path.removeprefix("/") or "0"
-    if url.scheme != "rediss" or not url.hostname or not db.isdecimal() or url.query or url.fragment:
+    if url.scheme != ("redis" if _RENDER else "rediss") or not url.hostname or not db.isdecimal() or url.query or url.fragment:
         raise ImproperlyConfigured("Use rediss://host:port/db without query overrides.")
     targets.add((url.hostname, url.port or 6379, int(db)))
 if len(targets) != 3:
     raise ImproperlyConfigured("Use separate Redis databases or instances.")
-CELERY_BROKER_USE_SSL = {"ssl_cert_reqs": "required", "ssl_check_hostname": True}
-CACHES["default"]["OPTIONS"]["ssl_check_hostname"] = True
-CHANNEL_LAYERS["default"]["CONFIG"]["hosts"][0]["ssl_check_hostname"] = True
+if not _RENDER:
+    CELERY_BROKER_USE_SSL = {"ssl_cert_reqs": "required", "ssl_check_hostname": True}
+    CACHES["default"]["OPTIONS"]["ssl_check_hostname"] = True
+    CHANNEL_LAYERS["default"]["CONFIG"]["hosts"][0]["ssl_check_hostname"] = True
 
 # Only enable attachments on a persistent private mount with a scanner.
 if os.getenv("PRIVATE_FILE_ROOT"):

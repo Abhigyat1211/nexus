@@ -46,7 +46,9 @@ export function Realtime({ children }) {
         const { data } = await api.post('realtime/ticket/', {}, { signal })
         if (signal.aborted) return
         const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
-        const ws = new WebSocket(scheme + '//' + location.host + '/ws/v1/realtime/')
+        // REST stays same-origin through Vercel. Socket tickets go directly to Render.
+        const host = import.meta.env.VITE_RENDER_HOST || location.host
+        const ws = new WebSocket(scheme + '//' + host + '/ws/v1/realtime/')
         current = ws
         timeout = setTimeout(() => ws.close(), 10000)
         ws.onopen = () => {

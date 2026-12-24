@@ -57,7 +57,8 @@ export function Drafts({ task, url, selected, change, conflict }) {
 
   return <section className="card"><div className="row justify-between"><h2>Draft files</h2>
     <button onClick={reload}>Refresh files</button></div>
-    {task.allowed_actions.includes('upload') && <ActionForm submit="Upload file" action={upload} disabled={!uploadId}
+    {import.meta.env.VITE_RENDER_HOST && <p>File uploads are unavailable on the hosted demo.</p>}
+    {!import.meta.env.VITE_RENDER_HOST && task.allowed_actions.includes('upload') && <ActionForm submit="Upload file" action={upload} disabled={!uploadId}
       done={({ data }, form) => {
         setNotice(data.original_name + ' · ' + data.status)
         setCursor(''); reload(); setUploadId(null); form.reset()

@@ -1,0 +1,45 @@
+services:
+  - type: keyvalue
+    name: nexus-live
+    region: singapore
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+  - type: web
+    name: nexus-api
+    runtime: python
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: >-
+      python manage.py migrate --noinput &&
+      python -m uvicorn config.demo_asgi:application --host 0.0.0.0 --port $PORT
+      --workers 1 --lifespan on --ws websockets-sansio --ws-max-size 16384
+      --proxy-headers --forwarded-allow-ips '*' --no-access-log
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.render
+      - key: PYTHON_VERSION
+        value: 3.14.6
+      - key: VERCEL_HOST
+        sync: false
+      - key: INTERNAL_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: nexus-live
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: JWT_SIGNING_KEY
+        generateValue: true
+      - key: PGHOST
+        sync: false
+      - key: PGDATABASE
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: PGPORT
+        value: "5432"

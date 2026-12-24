@@ -33,6 +33,17 @@ class Deployment(SimpleTestCase):
             if ": (" in line:
                 self.assertTrue(any(code in line for code in ("security.W005", "security.W021")), line)
 
+    def test_render_demo(self):
+        options = dict(DJANGO_SETTINGS_MODULE="config.settings.render",
+                       RENDER_EXTERNAL_HOSTNAME="nexus-api.onrender.com",
+                       VERCEL_HOST="nexus-demo.vercel.app",
+                       INTERNAL_REDIS_URL="redis://red-test:6379")
+        check = self.check_config(**options)
+        self.assertEqual(check.returncode, 0, check.stderr)
+        for key, value in (("INTERNAL_REDIS_URL", "redis://red-test.example.org:6379"),
+                           ("VERCEL_HOST", "*.vercel.app")):
+            self.assertIn("ImproperlyConfigured:", self.check_config(**{**options, key: value}).stderr)
+
     def test_invalid_configuration(self):
         for key, value in [
             ("WS_ORIGINS", "http://app.example.org"), ("DJANGO_ALLOWED_HOSTS", "*"),
