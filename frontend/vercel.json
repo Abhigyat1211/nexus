@@ -1,0 +1,8 @@
+{
+  "framework": "vite",
+  "routes": [
+    { "src": "/api/(.*)", "dest": "https://nexus-api-bxd4.onrender.com/api/$1" },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ]
+}

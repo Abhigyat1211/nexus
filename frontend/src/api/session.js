@@ -27,7 +27,8 @@ function clear(message, retryLogout) {
 }
 
 async function postAuth(action, data = {}, epoch = generation) {
-  const token = csrf || (await auth.get('auth/csrf/')).data.csrf_token
+  // A sleeping free Render service can take longer than the normal request timeout.
+  const token = csrf || (await auth.get('auth/csrf/', { timeout: 90000 })).data.csrf_token
   if (generation !== epoch) throw new axios.CanceledError()
   csrf = token
   try {
