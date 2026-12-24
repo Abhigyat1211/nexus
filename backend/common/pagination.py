@@ -1,4 +1,5 @@
-from rest_framework.pagination import PageNumberPagination
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework.pagination import CursorPagination, PageNumberPagination
 from rest_framework.exceptions import ValidationError
 
 
@@ -30,3 +31,20 @@ class NexusPagination(PageNumberPagination):
             if param["name"] == "page_size":
                 param["schema"].update(default=self.page_size, maximum=self.max_page_size)
         return params
+
+
+class CreatedCursor(CursorPagination):
+    ordering = ("-created_at", "-id")
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+    def paginate_queryset(self, queryset, request, view=None):
+        validate_parameters(request.query_params, {"cursor"})
+        size = request.query_params.get("page_size", "20")
+        if not (size.isascii() and size.isdecimal() and len(size) <= 19 and int(size) > 0):
+            raise ValidationError({"page_size": ["Expected a positive integer."]})
+        try:
+            return super().paginate_queryset(queryset, request, view)
+        except (DjangoValidationError, OverflowError) as exc:
+            raise ValidationError({"cursor": ["Invalid position."]}) from exc

@@ -24,11 +24,15 @@ class BrowserSmoke(LiveServerTestCase):
             "workspaces.management.commands.seed_demo.getpass", return_value=password
         ):
             call_command("seed_demo")
+        from tests.live_smoke import LiveSmoke
+        from events.outbox import dispatch_batch, consume
+        dispatch_batch(consume)
+        ws = LiveSmoke.server(self)
         # Accelerate real access expiry in this test process only.
-        with patch.object(AccessToken, "lifetime", timedelta(seconds=8)):
+        with patch.object(AccessToken, "lifetime", timedelta(seconds=600 if os.getenv('NEXUS_V2') else 8)):
             subprocess.run(
                 ["node", "tests/browser.mjs"],
                 cwd=settings.BASE_DIR.parent / "frontend",
-                env={**os.environ, "NEXUS_TEST_PASSWORD": password, "NEXUS_TEST_API": self.live_server_url},
+                env={**os.environ, "NEXUS_TEST_PASSWORD": password, "NEXUS_TEST_API": self.live_server_url, "NEXUS_TEST_WS": ws},
                 timeout=180, check=True,
             )

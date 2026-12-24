@@ -1,11 +1,12 @@
 import { chromium, expect as baseExpect } from '@playwright/test'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
+import { extensions } from './extensions.mjs'
 
 const { NEXUS_TEST_PASSWORD: password, NEXUS_TEST_API: target } = process.env
 assert.ok(password && /^http:\/\/127\.0\.0\.1:\d+$/.test(target), 'Run via Django tests.browser_smoke')
 const server = await createServer({ server: {
-  port: 5187, proxy: { '/api': { target, changeOrigin: false } },
+  port: 5187, proxy: { '/ws': { target: new URL(process.env.NEXUS_TEST_WS).origin, ws: true }, '/api': { target, changeOrigin: false } },
 } })
 let browser
 const expect = baseExpect.configure({ timeout: 15000 })
@@ -24,6 +25,7 @@ async function checkLayout(page, name) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     assert.equal(overflow, 0, name + ' overflows at ' + width)
     if (process.env.NEXUS_SCREENSHOTS) {
+      await page.evaluate(() => window.scrollTo(0, 0))
       await page.screenshot({ path: 'test-results/' + name + width + '.png', fullPage: true })
     }
   }
@@ -32,6 +34,14 @@ async function checkLayout(page, name) {
 
 async function session(username) {
   const page = await browser.newPage({ baseURL: 'http://127.0.0.1:5187' })
+  if (process.env.NEXUS_V2) await page.addInitScript(() => {
+    window.WebSocket = class extends WebSocket {
+      constructor(url, ...args) {
+        super(url, ...args)
+        if (this.url.endsWith('/ws/v1/realtime/')) window.testLiveSocket = this
+      }
+    }
+  })
   page.setDefaultTimeout(15000)
   page.on('response', response => {
     if (response.status() >= 400 && response.url().includes('/api/')) {
@@ -45,7 +55,7 @@ async function session(username) {
       errors.push('Missing CSRF header')
     }
   })
-  await page.goto('/')
+  await page.goto('/login')
   await expect(field(page, 'Username')).toBeVisible()
   if (username === 'alice') await checkLayout(page, 'login')
   await field(page, 'Username').fill('mentor_' + username)
@@ -61,6 +71,10 @@ async function session(username) {
 try {
   await server.listen()
   browser = await chromium.launch({ channel: process.env.NEXUS_BROWSER || 'chrome' })
+  if (process.env.NEXUS_V2) {
+    await extensions({ browser, session, checkLayout, expect, heading, button, link, field })
+    assert.deepEqual(errors, [])
+  } else {
   const alice = await session('alice')
   const cara = await session('cara')
   const bob = await session('bob')
@@ -218,6 +232,7 @@ try {
   console.log('PASS registration, account switching, workspace creation, settings and membership')
   assert.deepEqual(errors, [])
   console.log('PASS soft delete, activity, 404, offline logout warning and logout retry')
+  }
 } finally {
   await browser?.close()
   await server.close()

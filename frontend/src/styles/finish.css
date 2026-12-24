@@ -1,0 +1,63 @@
+/* Reuse the same paper, ink and status colours across public and signed-in screens. */
+.landing > header, .landing footer { padding-bottom: 20px; border-bottom: var(--line) }
+.landing footer { padding: 24px 0; border-bottom: 0; border-top: var(--line) }
+.landing .hero { padding-block: clamp(24px,5vw,78px) }
+.preview.card { background: white; box-shadow: 7px 7px black; gap: 16px }
+.preview > div:first-child, .chatroom > div:first-child {
+  margin: -24px -24px 0; padding: 12px 24px; border-bottom: var(--line);
+  border-radius: 6px 6px 0 0; background: var(--color-subtle)
+}
+.preview small,.loose small { font: 700 12px var(--font-mono) }
+.workflow h2 { margin-bottom: 16px }
+.workflow .step { background: white; flex-wrap: nowrap; box-shadow: var(--shadow-small) }
+.workflow .step b { flex: none; white-space: nowrap }
+.conversation time { display: inline-block }
+.benefits .card { gap: 8px; background: var(--color-subtle) }
+@media(min-width:1151px) and (max-width:1340px) {
+  .bar .identity span.truncate { position: absolute; clip-path: inset(50%); width: 1px }
+  .bar .identity { padding: 0; border: none }
+  .bar .identity .avatar { width: 32px; height: 32px }
+  .bar .switcher { max-width: 162px }
+}
+.metric[data-key=completion_rate], .attention [data-key=awaiting_approval] { background: var(--color-accent) }
+.metric[data-key=awaiting_approval] { background: white }
+.attention [data-key=blocked] { background: #ffe1c2 }
+.attention [data-key=overdue] { background: var(--color-rose) }
+.attention { display: grid; gap: 10px }
+.attention a { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: var(--line); border-radius: 6px; padding: 10px 14px; text-decoration: none }
+.attention b { border: var(--line); border-radius: 24px; min-width: 64px; padding: 2px 10px; text-align: center; white-space: nowrap }
+.timeline li > div { flex: 1; min-width: 0 }
+@media(min-width:768px) {
+  .timeline time { float: right; margin: 0 0 6px 12px }
+  .timeline p { display: inline; margin-inline: 10px }
+  td:first-child { max-width: 28vw }
+}
+.attention a:hover,.loose a:hover,.channel:not(.current):hover,.assignments li:hover,tbody tr:hover { background: #fff6d9 }
+.extra { flex: 1 0 100%; order: 4; border-top: 1px solid #cdc8bc; padding-top: 10px }
+.extra summary { width: fit-content; font-size: 14px }
+.extra > div { display: flex; flex-wrap: wrap; align-items: end; gap: 12px }
+.extra > div > * { flex: 1 1 145px; min-width: 0 }
+.extra label { font-size: 13px }
+.loose { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); margin-top: 14px; gap: 14px }
+.loose a { text-decoration: none }
+.graph svg { max-width: none }
+.chatroom.card { overflow: clip }
+.chatroom .conversation { border-top: 0; background: white; scrollbar-gutter: stable }
+.conversation article > div { min-width: 0 }
+.conversation article p { margin-top: 6px; padding: 9px 14px; background: var(--color-paper); border: 1px solid #ccc6bb; border-radius: 0 8px 8px }
+.compose textarea:focus { background: #fffdf4 }
+.card .notice[data-unread=true] { background: #fff9e7; border-left: 6px solid var(--color-accent) }
+@media(max-width:767px) {
+  .preview > div:first-child,.chatroom > div:first-child { margin: -16px -16px 0; padding: 12px 16px }
+  .landing > header { gap: 14px }
+  .landing > header a { font-size: 14px }
+  .workload { gap: 8px }
+  .workload .mini { padding: 8px; font-size: 13px }
+  dl .metric { padding: 12px }
+  dl .metric:last-child:nth-child(odd) { grid-column: 1/-1; flex-direction: row; align-items: center }
+  .timeline time { font-size: 11px }
+  .conversation { padding-inline: 0 }
+  .conversation article { gap: 6px }
+  .bar .switcher { max-width: min(29vw,155px) }
+  .tablebox td:first-child { display: block }
+}

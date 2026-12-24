@@ -6,12 +6,14 @@ from rest_framework.response import Response
 from common.serializers import StrictInput
 from common.throttles import ScopedThrottle, GeneralThrottle
 from workspaces.selectors import current_membership, require_admin
-from . import selectors, services
+from rest_framework.exceptions import ValidationError
+from . import selectors, services, graph
 from .dates import business_today
 from .filters import TaskFilters
 from .models import Decision, Submission, Task
 from .serializers import (
-    ApproveInput, RejectInput, SubmissionOutput, SubmitInput, TaskCreate,
+    CollaboratorInput, CollaboratorOutput, ApproveInput, RejectInput, SubmissionOutput, SubmitInput, TaskCreate,
+    DependencyInput, DependencyOutput, GraphParams, GraphOutput,
     TaskDetailOutput, TaskPatch, TaskRow, WorkflowOutput,
 )
 
@@ -20,6 +22,20 @@ def validated(schema, request):
     data = schema(data=request.data)
     data.is_valid(raise_exception=True)
     return data.validated_data
+
+
+def viewer_context(request, task):
+    return {"request": request, "viewer": task.viewer,
+            "contributor": task.contributors.filter(user=request.user).exists()}
+
+
+def detail_response(request, workspace_id, task_id, status=200, attempt=None):
+    # Serialize a fresh scoped read after commit, including current participant roles.
+    task = selectors.task_detail(request.user, workspace_id, task_id)
+    context = viewer_context(request, task)
+    if attempt:
+        return Response(WorkflowOutput({"task": task, "submission": attempt}, context=context).data, status=status)
+    return Response(TaskDetailOutput(task, context=context).data, status=status)
 
 
 class TaskList(ListAPIView):
@@ -41,7 +57,7 @@ class TaskList(ListAPIView):
     def post(self, request, workspace_id):
         require_admin(current_membership(request.user, workspace_id))
         task = services.create_task(request.user, workspace_id, **validated(TaskCreate, request))
-        return Response(TaskDetailOutput(task).data, status=201)
+        return detail_response(request, workspace_id, task.pk, 201)
 
 
 class ScopedTaskView(GenericAPIView):
@@ -56,12 +72,12 @@ class ScopedTaskView(GenericAPIView):
 
 class TaskDetail(ScopedTaskView):
     def get(self, request, **kwargs):
-        return Response(TaskDetailOutput(self.task).data)
+        return Response(TaskDetailOutput(self.task, context=viewer_context(request, self.task)).data)
 
     @extend_schema(request=TaskPatch, responses=TaskDetailOutput)
     def patch(self, request, **kwargs):
         task = services.update_task(request.user, **kwargs, **validated(TaskPatch, request))
-        return Response(TaskDetailOutput(task).data)
+        return detail_response(request, task.workspace_id, task.pk)
 
     @extend_schema(responses={204: None})
     def delete(self, request, **kwargs):
@@ -81,19 +97,70 @@ class Start(WorkflowView):
     def post(self, request, **kwargs):
         validated(StrictInput, request)
         task = services.start_task(request.user, **kwargs)
-        return Response(TaskDetailOutput(task).data)
+        return detail_response(request, task.workspace_id, task.pk)
 
 
-def workflow_response(result, status=200):
+class Dependencies(ScopedTaskView):
+    queryset = Task.objects.none()
+    pagination_class = None
+
+    @extend_schema(responses=DependencyOutput)
+    def get(self, request, **kwargs):
+        """Visible prerequisites and up to 200 visible direct dependents."""
+        return Response(graph.summary(self.task, self.task.viewer, include_dependents=True))
+
+    @extend_schema(request=DependencyInput, responses=DependencyOutput)
+    def put(self, request, **kwargs):
+        """Admins replace a TODO task's prerequisites. An empty array clears them."""
+        require_admin(self.task.viewer)
+        services.replace_dependencies(request.user, **kwargs, **validated(DependencyInput, request))
+        self.task = selectors.task_detail(request.user, **kwargs)
+        return self.get(request, **kwargs)
+
+
+class DependencyGraph(GenericAPIView):
+    serializer_class = GraphOutput
+    pagination_class = None
+
+    @extend_schema(parameters=[GraphParams], responses=GraphOutput)
+    def get(self, request, workspace_id):
+        """Visible graph capped at 200 nodes and 1000 edges. Depth applies around a root."""
+        membership = current_membership(request.user, workspace_id)
+        params = GraphParams(data=request.query_params)
+        for key, values in request.query_params.lists():
+            if key not in params.fields or len(values) != 1 or not values[0].isascii() or not values[0].isdigit():
+                raise ValidationError({key: ["Expected a single positive integer parameter."]})
+        params.is_valid(raise_exception=True)
+        return Response(graph.graph(membership, **params.validated_data))
+
+
+class Collaborators(ScopedTaskView):
+    queryset = Task.objects.none()
+
+    @extend_schema(responses=CollaboratorOutput(many=True))
+    def get(self, request, **kwargs):
+        """Current collaborators with public identities and addition times."""
+        return Response(CollaboratorOutput(self.task.collaborators.all(), many=True).data)
+
+    @extend_schema(request=CollaboratorInput, responses=CollaboratorOutput(many=True))
+    def put(self, request, **kwargs):
+        """Admins replace the set on TODO or IN_PROGRESS tasks. An empty array clears it."""
+        rows = services.replace_collaborators(request.user, **kwargs, **validated(CollaboratorInput, request))
+        return Response(CollaboratorOutput(rows, many=True).data)
+
+    pagination_class = None
+
+
+def workflow_response(request, result, status=200):
     task, attempt = result
-    return Response(WorkflowOutput({"task": task, "submission": attempt}).data, status=status)
+    return detail_response(request, task.workspace_id, task.pk, status, attempt)
 
 
 class Submit(WorkflowView):
     @extend_schema(request=SubmitInput, responses={201: WorkflowOutput})
     def post(self, request, **kwargs):
         result = services.submit_task(request.user, **kwargs, **validated(SubmitInput, request))
-        return workflow_response(result, 201)
+        return workflow_response(request, result, 201)
 
 
 class Approve(WorkflowView):
@@ -101,7 +168,7 @@ class Approve(WorkflowView):
     def post(self, request, **kwargs):
         result = services.review_task(request.user, **kwargs, decision=Decision.APPROVED,
                                       **validated(ApproveInput, request))
-        return workflow_response(result)
+        return workflow_response(request, result)
 
 
 class Reject(WorkflowView):
@@ -109,7 +176,7 @@ class Reject(WorkflowView):
     def post(self, request, **kwargs):
         result = services.review_task(request.user, **kwargs, decision=Decision.REJECTED,
                                       **validated(RejectInput, request))
-        return workflow_response(result)
+        return workflow_response(request, result)
 
 
 class SubmissionHistory(ListAPIView):
@@ -118,4 +185,8 @@ class SubmissionHistory(ListAPIView):
 
     def get_queryset(self):
         task = selectors.task_detail(self.request.user, **self.kwargs)
+        self.context = viewer_context(self.request, task)
         return selectors.attempts(task)
+
+    def get_serializer_context(self):
+        return getattr(self, "context", {})

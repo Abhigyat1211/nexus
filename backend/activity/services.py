@@ -7,4 +7,4 @@ def record_event(workspace, actor, action, *, task=None, **details):
         if task.workspace_id != workspace.pk:
             raise ValueError("Task belongs to a different workspace.")
         details["task_title"] = task.title
-    ActivityLog.objects.create(workspace=workspace, actor=actor, action=action, task=task, details=details)
+    return ActivityLog.objects.create(workspace=workspace, actor=actor, action=action, task=task, details=details)

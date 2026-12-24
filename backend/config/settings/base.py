@@ -28,13 +28,47 @@ USE_TZ = True
 TIME_ZONE = os.getenv("BUSINESS_TIME_ZONE", "Asia/Kolkata")
 STATIC_URL = "static/"
 
+# Redis transports jobs. PostgreSQL retains the authoritative event until consumption.
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL")
+CELERY_BROKER_CONNECTION_TIMEOUT = 4
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_DEFAULT_QUEUE = "nexus.events"
+CELERY_TASK_ROUTES = {"events.tasks.maintain_files": {"queue": "nexus.storage"}}
+CELERY_BROKER_TRANSPORT_OPTIONS = {"global_keyprefix": "nexus:", "socket_timeout": 4,
+                                   "socket_connect_timeout": 3, "max_retries": 1}
+CELERY_TASK_PUBLISH_RETRY = False
+CELERY_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_TIME_LIMIT = 90
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "dispatch": {"task": "events.tasks.dispatch", "schedule": 10, "options": {"expires": 10}},
+    "deadlines": {"task": "events.tasks.remind", "schedule": 900, "options": {"expires": 900}},
+    "files": {"task": "events.tasks.maintain_files", "schedule": 3600, "options": {"expires": 3600}},
+}
+
+MAX_PREREQUISITES = 50
+PRIVATE_FILE_ROOT = None  # Fail closed until a storage policy is selected.
+CLAMDSCAN = None
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_TASK_DRAFTS = int(os.getenv("MAX_TASK_DRAFTS", "20"))
+WORKSPACE_STORAGE_QUOTA = int(os.getenv("WORKSPACE_STORAGE_QUOTA", str(1024**3)))
+DATA_UPLOAD_MAX_NUMBER_FILES = 1
+FILE_UPLOAD_MAX_MEMORY_SIZE = 512 * 1024
+MAX_COLLABORATORS = int(os.getenv("MAX_COLLABORATORS", "20"))
+if not 1 <= MAX_COLLABORATORS <= 100:
+    raise ValueError("MAX_COLLABORATORS must be between 1 and 100")
+
 INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'django_filters',
     'drf_spectacular',
     'drf_spectacular_sidecar',
-    'accounts', 'workspaces', 'tasks', 'activity', 'dashboard', 'common',
+    'accounts', 'workspaces', 'tasks', 'comments', 'attachments', 'events', 'chat', 'activity', 'dashboard', 'common',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -69,6 +103,19 @@ TEMPLATES = [
     },
 ]
 
+ASGI_APPLICATION = "config.asgi.application"
+WS_ORIGINS = tuple(s.strip() for s in os.getenv("WS_ORIGINS", "").split(",") if s.strip())
+if any(not origin.startswith(("http://", "https://")) or "*" in origin for origin in WS_ORIGINS):
+    raise ImproperlyConfigured("WS_ORIGINS requires explicit HTTP(S) origins.")
+WS_REDIS_URL = os.getenv("WS_REDIS_URL") or required("REDIS_URL").rsplit("/", 1)[0] + "/4"
+WS_PREFIX = "nexus:ws"
+CHANNEL_LAYERS = {"default": {
+    "BACKEND": "channels_redis.core.RedisChannelLayer",
+    # The channel layer performs a five-second blocking pop even on healthy idle connections.
+    "CONFIG": {"hosts": [{"address": WS_REDIS_URL, "socket_timeout": 12, "socket_connect_timeout": 2}],
+               "prefix": WS_PREFIX + ":layer", "capacity": 100,
+               "expiry": 30, "group_expiry": 720},
+}}
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
@@ -155,8 +202,10 @@ SPECTACULAR_SETTINGS = {
         "Logout clears it but existing access tokens last until expiry. Roles are workspace-specific."
     ),
     "TITLE": "Nexus API",
-    "VERSION": "1.0",
-    "ENUM_NAME_OVERRIDES": {"WorkspaceRole": "workspaces.models.Role.choices"},
+    "VERSION": "2.0.0",
+    "ENUM_NAME_OVERRIDES": {"WorkspaceRole": "workspaces.models.Role.choices",
+                            "TaskStatus": "tasks.models.Status.choices",
+                            "AttachmentStatus": "attachments.models.State.choices"},
 }
 
 # Protected by default. Public auth views opt in explicitly.
@@ -166,7 +215,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ["common.throttles.GeneralThrottle"],
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min", "register": "5/min", "refresh": "30/min",
-        "csrf": "60/min", "logout": "30/min", "user": "120/min", "workflow": "30/min",
+        "csrf": "60/min", "logout": "30/min", "user": "120/min", "workflow": "30/min", "comment": "30/min",
+        "demo": "30/min", "upload": "10/min",
     },
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],

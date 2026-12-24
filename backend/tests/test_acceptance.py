@@ -94,10 +94,22 @@ class DemoAndContractTests(TestCase):
         roles = {row["name"]: row["my_role"] for row in alice.get(ROOT).json()["results"]}
         self.assertEqual(roles, {"Mentor Engineering": "ADMIN", "Mentor Research": "MEMBER"})
         metrics = alice.get(path + "dashboard/").json()["summary"]
-        self.assertEqual(metrics, dict(total=4, pending=3, completed=1, overdue=1,
+        self.assertEqual(metrics, dict(total=4, pending=3, completed=1, overdue=1, blocked=0,
                                        awaiting_approval=1, completion_rate=25.0))
         dana = client_for(User.objects.get(username="mentor_dana"))
         self.assertEqual(dana.get(path).status_code, 404)
+
+    @patch("workspaces.management.commands.seed_demo.getpass", return_value=token_urlsafe(32))
+    def test_release_lab(self, prompt):
+        call_command("seed_demo", stdout=StringIO())
+        for _ in range(2):
+            call_command("seed_demo", release=True, stdout=StringIO())
+        prompt.assert_called_once()
+        lab = Workspace.objects.get(name="Release Lab")
+        self.assertEqual(Task.objects.filter(workspace=lab).count(), 3)
+        self.assertEqual(lab.channels.get(name="general").last_sequence, 1)
+        alice = client_for(User.objects.get(username="mentor_alice"))
+        self.assertEqual(alice.get(f"{ROOT}{lab.pk}/dashboard/").json()["summary"]["blocked"], 2)
 
     def test_frozen_contract(self):
         saved = json.loads((settings.BASE_DIR.parent / "docs/openapi.json").read_text(encoding="utf8"))

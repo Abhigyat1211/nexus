@@ -1,9 +1,15 @@
 from django.conf import settings
 from django.urls import include, path
 from activity.views import ActivityList
+from chat.views import Ticket
+from common.demo import Demo
 from dashboard.views import DashboardView
 
 api_patterns = [
+    path("demo/", Demo.as_view(), name="demo"),
+    path("realtime/ticket/", Ticket.as_view(), name="socket-ticket"),
+    path("workspaces/<int:workspace_id>/channels/", include("chat.urls")),
+    path("notifications/", include("events.urls")),
     path("auth/", include("accounts.urls")),
     path("workspaces/", include("workspaces.urls")),
     path("workspaces/<int:workspace_id>/tasks/", include("tasks.urls")),

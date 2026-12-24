@@ -13,7 +13,8 @@ def redis_key(key, key_prefix, version):
 
 def metric_key(workspace_id, day, user_id=None):
     scope = "all" if user_id is None else f"u:{user_id}"
-    return f"nexus:v1:dashboard:w:{workspace_id}:{scope}:{day.isoformat()}"
+    version = "v3"  # Earlier bundles lack the blocked metric.
+    return f"nexus:{version}:dashboard:w:{workspace_id}:{scope}:{day.isoformat()}"
 
 
 def cached_metrics(key, compute):

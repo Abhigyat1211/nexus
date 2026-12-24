@@ -10,6 +10,13 @@ class StrictInput(serializers.Serializer):
                 if isinstance(self.fields[key], serializers.IntegerField):
                     if type(data[key]) is not int:
                         errors[key] = ["Expected an integer."]
+                elif isinstance(self.fields[key], serializers.ListField) and isinstance(
+                        self.fields[key].child, serializers.UUIDField):
+                    if not isinstance(data[key], list) or any(not isinstance(i, str) for i in data[key]):
+                        errors[key] = ["Expected an array of UUID strings."]
+                elif isinstance(self.fields[key], serializers.ListField):
+                    if not isinstance(data[key], list) or any(type(i) is not int for i in data[key]):
+                        errors[key] = ["Expected an array of integer IDs."]
                 elif not isinstance(data[key], str):
                     errors[key] = ["Expected a string."]
             if errors:

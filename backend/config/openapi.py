@@ -18,19 +18,19 @@ DESCRIPTIONS = {
     "workspaces_members_create": "Admin only. Exact active username. Role defaults to MEMBER.",
     "workspaces_members_partial_update": "Admin only. Role is required. Preserve an active admin and eligible reviewers.",
     "workspaces_members_destroy": "Admin only. Active assignments, last admin and orphaned reviews block removal.",
-    "workspaces_tasks_list": "Admins see all live tasks, members only their assignments. Default newest first.",
-    "workspaces_tasks_create": "Admin only. Assign an active member by user ID. Starts in TODO.",
+    "workspaces_tasks_list": "Admins see all live tasks, members only owned or collaborating tasks. Default newest first.",
+    "workspaces_tasks_create": "Admin only. Assign an active member by user ID. Starts in TODO. Optional prerequisite_ids accepts up to 50 distinct live workspace tasks.",
     "workspaces_tasks_retrieve": "Visible task with its latest attempt, including rejected work.",
     "workspaces_tasks_partial_update": "At least one field. Admins edit metadata in TODO or IN_PROGRESS. "
         "Only the current assignee can edit progress_notes in IN_PROGRESS. Never combine assigned_to "
         "and progress_notes. Reassignment clears progress and retains status. Status is read-only.",
-    "workspaces_tasks_destroy": "Admin only. Soft-delete unless SUBMITTED. Admin activity retains history.",
-    "workspaces_tasks_start_create": "Assignee only. TODO to IN_PROGRESS. Empty body.",
-    "workspaces_tasks_submit_create": "Assignee only, IN_PROGRESS. Nonblank notes and another eligible admin required.",
-    "workspaces_tasks_approve_create": "Other admin only. Approve the exact pending submission. Terminal.",
-    "workspaces_tasks_reject_create": "Other admin only. Nonblank feedback on the exact attempt returns work to IN_PROGRESS.",
+    "workspaces_tasks_destroy": "Admin only. Soft-delete unless SUBMITTED or referenced by a live dependent. Admin activity retains history.",
+    "workspaces_tasks_start_create": "Assignee only. Unblocked TODO to IN_PROGRESS. Empty body.",
+    "workspaces_tasks_submit_create": "Assignee only, unblocked IN_PROGRESS. Nonblank notes and another eligible admin required.",
+    "workspaces_tasks_approve_create": "Independent admin only. Approve the exact pending submission. Terminal.",
+    "workspaces_tasks_reject_create": "Independent admin only. Nonblank feedback on the exact attempt returns work to IN_PROGRESS.",
     "workspaces_tasks_submissions_list": "Visible task only. Attempts in newest-first order.",
-    "workspaces_activity_list": "Admins see all events including deleted tasks. Members see events for live current assignments.",
+    "workspaces_activity_list": "Admins see all events including deleted tasks. Members see events for live owned or collaborating tasks.",
 }
 
 ERRORS = {
@@ -40,7 +40,9 @@ ERRORS = {
     404: ("Outside scope, missing resource or page", {"code": "not_found", "detail": "Not found."}),
     409: ("Business conflict", {"code": "submission_already_reviewed", "detail": "This submission is no longer pending."}),
     429: ("Request quota exceeded", {"code": "throttled", "detail": "Request was throttled."}),
-    503: ("Quota store unavailable", {"code": "quota_unavailable", "detail": "Rate limiting is temporarily unavailable."}),
+    413: ("File too large", {"code": "file_too_large", "detail": "Maximum file size is 10 MiB."}),
+    415: ("Unsupported file type", {"code": "unsupported_media_type", "detail": "Unsupported file type."}),
+    503: ("Service unavailable", {"code": "quota_unavailable", "detail": "Rate limiting is temporarily unavailable."}),
 }
 
 
@@ -52,8 +54,10 @@ def task_parameters():
         ("assignee", {"type": "integer", "minimum": 1}, "Admin only. User ID."),
         ("deadline_from", {"type": "string", "format": "date"}, "Inclusive lower bound."),
         ("deadline_to", {"type": "string", "format": "date"}, "Inclusive upper bound."),
+        ("blocked", {"type": "boolean"}, "Has unmet prerequisites."),
         ("overdue", {"type": "boolean"}, "Before the business date and not approved."),
         ("assigned_to_me", {"type": "boolean"}, "False leaves the existing scope unchanged."),
+        ("participation", {"type": "string", "enum": ["owned", "collaborating", "all_mine"]}, "Current participation."),
         ("ordering", {"type": "string", "enum": list(ORDERS), "default": "-created_at"},
          "Priority ascends LOW, MEDIUM, HIGH. ID breaks ties in the same direction."),
     ]:
@@ -73,12 +77,16 @@ def document_api(result, generator, request, public):
     }
     # DRF's PATCH schema defaults to all fields optional even for role-only requests.
     schemas = components["schemas"]
+    schemas["MessageOutput"]["required"].remove("client_message_id")
+    schemas["PatchedChannelInput"]["minProperties"] = 1
     schemas["PatchedRolePatch"]["required"] = ["role"]
     schemas["PatchedWorkspacePatch"]["minProperties"] = 1
     schemas["PatchedTaskPatch"].update(minProperties=1, **{"not": {"required": ["assigned_to", "progress_notes"]}})
     schemas["SubmissionOutput"]["properties"]["attempt_number"]["minimum"] = 1
     for key, definition in schemas.items():
-        if key.startswith("Paginated"):
+        if key == "PatchedCommentInput":
+            definition["required"] = ["body"]
+        if key.startswith("Paginated") and "count" in definition["properties"]:
             definition["required"] = ["count", "next", "previous", "results"]
     for code, (description, example) in ERRORS.items():
         schema = {"$ref": "#/components/schemas/ApiError"}
@@ -99,7 +107,7 @@ def document_api(result, generator, request, public):
             if "requestBody" in operation:
                 body = operation["requestBody"]
                 body["required"] = True
-                ref = body["content"]["application/json"]["schema"]["$ref"]
+                ref = next(iter(body["content"].values()))["schema"]["$ref"]
                 schemas[ref.split("/")[-1]]["additionalProperties"] = False
             codes = {429, 503}
             if "/auth/" in path and method == "post":
@@ -110,12 +118,24 @@ def document_api(result, generator, request, public):
                 operation["security"] = [security]
                 if "/login/" in path or "/refresh/" in path:
                     codes.add(401)
-            elif "/csrf/" not in path:
+            elif "/csrf/" not in path and not path.endswith("/demo/"):
                 codes.add(401)
                 if "/workspaces/" in path:
                     codes.update([400, 403, 404])
-                    if method != "get" and ("members/" in path or "{task_id}" in path):
+                    if method != "get" and ("members/" in path or "/tasks/" in path):
                         codes.add(409)
+            if "/channels/" in path and method in ("post", "patch"):
+                codes.add(409)
+            if "/realtime/" in path:
+                codes.add(400)
+            if "/notifications/" in path:
+                codes.add(400)
+                if "{notification_id}" in path:
+                    codes.add(404)
+            if path.endswith("/attachments/") and method == "post":
+                codes.update([413, 415])
+            if path.endswith("/download/"):
+                codes.add(409)
             for code in sorted(codes):
                 operation["responses"][str(code)] = {"$ref": f"#/components/responses/Error{code}"}
             if "/auth/" in path and "/me/" not in path:

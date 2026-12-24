@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "Nexus API",
-        "version": "1.0",
+        "version": "2.0.0",
         "description": "Start with GET /api/v1/auth/csrf/. Send its masked token as X-CSRFToken with the csrftoken cookie on all four auth POSTs. Login rotates CSRF, so use the new token after login. In Swagger execute the CSRF bootstrap first, log in, then authorize jwtAuth with the access token. Access expires in 10 minutes. The browser manages the HttpOnly refresh_token cookie under /api/v1/auth/ (SameSite=Lax, Secure in production). Refresh rotates the seven-day cookie and blacklists its predecessor. Logout clears it but existing access tokens last until expiry. Roles are workspace-specific."
     },
     "paths": {
@@ -279,6 +279,424 @@
                 "description": "Create a user and return the private summary. No session is started."
             }
         },
+        "/api/v1/demo/": {
+            "get": {
+                "operationId": "demo_retrieve",
+                "description": "Read-only fictional workspace. Always independent of the caller's account.",
+                "tags": [
+                    "demo"
+                ],
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DemoSnapshot"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/": {
+            "get": {
+                "operationId": "notifications_retrieve",
+                "description": "Authorized inbox. Pass next_cursor unchanged to continue newest first.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "cursor",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 512,
+                            "minLength": 1
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 100,
+                            "minimum": 1,
+                            "default": 20
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "type",
+                        "schema": {
+                            "enum": [
+                                "TASK_ASSIGNED",
+                                "OWNER_CHANGED",
+                                "COLLABORATOR_ADDED",
+                                "TASK_SUBMITTED",
+                                "TASK_UNBLOCKED",
+                                "TASK_APPROVED",
+                                "TASK_REJECTED",
+                                "MEMBER_ADDED",
+                                "DEADLINE_APPROACHING",
+                                "TASK_OVERDUE",
+                                "CHAT_MENTIONED",
+                                "COMMENT_MENTIONED"
+                            ],
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "description": "* `TASK_ASSIGNED` - Task Assigned\n* `OWNER_CHANGED` - Owner Changed\n* `COLLABORATOR_ADDED` - Collaborator Added\n* `TASK_SUBMITTED` - Task Submitted\n* `TASK_UNBLOCKED` - Task Unblocked\n* `TASK_APPROVED` - Task Approved\n* `TASK_REJECTED` - Task Rejected\n* `MEMBER_ADDED` - Member Added\n* `DEADLINE_APPROACHING` - Deadline Approaching\n* `TASK_OVERDUE` - Task Overdue\n* `CHAT_MENTIONED` - Chat Mentioned\n* `COMMENT_MENTIONED` - Comment Mentioned"
+                    },
+                    {
+                        "in": "query",
+                        "name": "unread",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Page"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/{notification_id}/read/": {
+            "post": {
+                "operationId": "notifications_read_create",
+                "description": "Mark a visible alert read. Repeats preserve the original timestamp.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "notification_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Alert"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/preferences/": {
+            "get": {
+                "operationId": "notifications_preferences_retrieve",
+                "tags": [
+                    "notifications"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Options"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "notifications_preferences_update",
+                "description": "Replace optional categories. Required workflow notifications are always enabled.",
+                "tags": [
+                    "notifications"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Options"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Options"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Options"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Options"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/read-all/": {
+            "post": {
+                "operationId": "notifications_read_all_create",
+                "description": "Mark visible alerts up to and including through_id, optionally within a workspace.",
+                "tags": [
+                    "notifications"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Cutoff"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Cutoff"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Cutoff"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Updated"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/unread-count/": {
+            "get": {
+                "operationId": "notifications_unread_count_retrieve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Count"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/realtime/ticket/": {
+            "post": {
+                "operationId": "realtime_ticket_create",
+                "description": "Single-use ticket valid up to 30 seconds. Send only in the first WebSocket frame.",
+                "tags": [
+                    "realtime"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TicketOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
         "/api/v1/workspaces/": {
             "get": {
                 "operationId": "workspaces_list",
@@ -529,19 +947,30 @@
                                 "MEMBER_ADDED",
                                 "MEMBER_ROLE_CHANGED",
                                 "MEMBER_REMOVED",
+                                "CHANNEL_CREATED",
+                                "CHANNEL_RENAMED",
+                                "CHANNEL_ARCHIVED",
                                 "TASK_CREATED",
                                 "TASK_UPDATED",
                                 "TASK_ASSIGNED",
                                 "TASK_STARTED",
                                 "TASK_SUBMITTED",
+                                "DEPENDENCIES_UPDATED",
+                                "ATTACHMENT_READY",
+                                "ATTACHMENT_REMOVED",
+                                "TASK_UNBLOCKED",
                                 "TASK_APPROVED",
                                 "TASK_REJECTED",
+                                "COLLABORATORS_UPDATED",
+                                "COMMENT_CREATED",
+                                "COMMENT_EDITED",
+                                "COMMENT_DELETED",
                                 "TASK_DELETED"
                             ],
                             "type": "string",
                             "minLength": 1
                         },
-                        "description": "* `WORKSPACE_CREATED` - Workspace Created\n* `WORKSPACE_UPDATED` - Workspace Updated\n* `MEMBER_ADDED` - Member Added\n* `MEMBER_ROLE_CHANGED` - Member Role Changed\n* `MEMBER_REMOVED` - Member Removed\n* `TASK_CREATED` - Task Created\n* `TASK_UPDATED` - Task Updated\n* `TASK_ASSIGNED` - Task Assigned\n* `TASK_STARTED` - Task Started\n* `TASK_SUBMITTED` - Task Submitted\n* `TASK_APPROVED` - Task Approved\n* `TASK_REJECTED` - Task Rejected\n* `TASK_DELETED` - Task Deleted"
+                        "description": "* `WORKSPACE_CREATED` - Workspace Created\n* `WORKSPACE_UPDATED` - Workspace Updated\n* `MEMBER_ADDED` - Member Added\n* `MEMBER_ROLE_CHANGED` - Member Role Changed\n* `MEMBER_REMOVED` - Member Removed\n* `CHANNEL_CREATED` - Channel Created\n* `CHANNEL_RENAMED` - Channel Renamed\n* `CHANNEL_ARCHIVED` - Channel Archived\n* `TASK_CREATED` - Task Created\n* `TASK_UPDATED` - Task Updated\n* `TASK_ASSIGNED` - Task Assigned\n* `TASK_STARTED` - Task Started\n* `TASK_SUBMITTED` - Task Submitted\n* `DEPENDENCIES_UPDATED` - Dependencies Updated\n* `ATTACHMENT_READY` - Attachment Ready\n* `ATTACHMENT_REMOVED` - Attachment Removed\n* `TASK_UNBLOCKED` - Task Unblocked\n* `TASK_APPROVED` - Task Approved\n* `TASK_REJECTED` - Task Rejected\n* `COLLABORATORS_UPDATED` - Collaborators Updated\n* `COMMENT_CREATED` - Comment Created\n* `COMMENT_EDITED` - Comment Edited\n* `COMMENT_DELETED` - Comment Deleted\n* `TASK_DELETED` - Task Deleted"
                     },
                     {
                         "name": "page",
@@ -622,7 +1051,571 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Admins see all events including deleted tasks. Members see events for live current assignments."
+                "description": "Admins see all events including deleted tasks. Members see events for live owned or collaborating tasks."
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/channels/": {
+            "get": {
+                "operationId": "workspaces_channels_list",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "include_archived",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "A page number within the paginated result set.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 20,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedChannelOutputList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "workspaces_channels_create",
+                "description": "Admin only. All current members can read channel history.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChannelInput"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChannelInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChannelInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChannelOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/channels/{channel_id}/": {
+            "patch": {
+                "operationId": "workspaces_channels_partial_update",
+                "description": "Admin only. General cannot be renamed.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "channel_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedChannelInput"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedChannelInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedChannelInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChannelOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/channels/{channel_id}/archive/": {
+            "post": {
+                "operationId": "workspaces_channels_archive_create",
+                "description": "Admin only. Archive permanently preserves readable history.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "channel_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChannelOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/channels/{channel_id}/messages/": {
+            "get": {
+                "operationId": "workspaces_channels_messages_retrieve",
+                "description": "Newest first by default. Use after_sequence for ascending catch-up, before_sequence for older history.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "after_sequence",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 0,
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "before_sequence",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "channel_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 100,
+                            "minimum": 1,
+                            "default": 50
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/History"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "workspaces_channels_messages_create",
+                "description": "All current members can read this text. Use the same client_message_id when retrying.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "channel_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SendInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MessageOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MessageOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/channels/{channel_id}/read-state/": {
+            "put": {
+                "operationId": "workspaces_channels_read_state_update",
+                "description": "Advance the cursor through the last rendered sequence. Future sequences are rejected.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "channel_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReadInput"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReadInput"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReadInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Cursor"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
             }
         },
         "/api/v1/workspaces/{workspace_id}/dashboard/": {
@@ -653,6 +1646,90 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/DashboardOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/dependency-graph/": {
+            "get": {
+                "operationId": "workspaces_dependency_graph_retrieve",
+                "description": "Visible graph capped at 200 nodes and 1000 edges. Depth applies around a root.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "depth",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 5,
+                            "minimum": 1,
+                            "default": 2
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 200,
+                            "minimum": 1,
+                            "default": 200
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "root_task_id",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GraphOutput"
                                 }
                             }
                         },
@@ -1049,6 +2126,14 @@
                     },
                     {
                         "in": "query",
+                        "name": "blocked",
+                        "schema": {
+                            "type": "boolean"
+                        },
+                        "description": "Has unmet prerequisites."
+                    },
+                    {
+                        "in": "query",
                         "name": "overdue",
                         "schema": {
                             "type": "boolean"
@@ -1062,6 +2147,19 @@
                             "type": "boolean"
                         },
                         "description": "False leaves the existing scope unchanged."
+                    },
+                    {
+                        "in": "query",
+                        "name": "participation",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "owned",
+                                "collaborating",
+                                "all_mine"
+                            ]
+                        },
+                        "description": "Current participation."
                     },
                     {
                         "in": "query",
@@ -1119,7 +2217,7 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Admins see all live tasks, members only their assignments. Default newest first."
+                "description": "Admins see all live tasks, members only owned or collaborating tasks. Default newest first."
             },
             "post": {
                 "operationId": "workspaces_tasks_create",
@@ -1174,6 +2272,9 @@
                     "404": {
                         "$ref": "#/components/responses/Error404"
                     },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -1181,7 +2282,7 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Admin only. Assign an active member by user ID. Starts in TODO."
+                "description": "Admin only. Assign an active member by user ID. Starts in TODO. Optional prerequisite_ids accepts up to 50 distinct live workspace tasks."
             }
         },
         "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/": {
@@ -1372,7 +2473,7 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Admin only. Soft-delete unless SUBMITTED. Admin activity retains history."
+                "description": "Admin only. Soft-delete unless SUBMITTED or referenced by a live dependent. Admin activity retains history."
             }
         },
         "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/approve/": {
@@ -1447,7 +2548,970 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Other admin only. Approve the exact pending submission. Terminal."
+                "description": "Independent admin only. Approve the exact pending submission. Terminal."
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/attachments/": {
+            "get": {
+                "operationId": "workspaces_tasks_attachments_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedFileOutputList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "workspaces_tasks_attachments_create",
+                "description": "IN_PROGRESS participants only. Retry identical bytes and metadata with the same UUID.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UploadInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FileOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FileOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FileOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Error413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Error415"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/attachments/{attachment_id}/": {
+            "get": {
+                "operationId": "workspaces_tasks_attachments_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "attachment_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FileOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "workspaces_tasks_attachments_destroy",
+                "description": "Admin or uploader. Only unlinked drafts on IN_PROGRESS tasks.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "attachment_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/attachments/{attachment_id}/download/": {
+            "get": {
+                "operationId": "workspaces_tasks_attachments_download_retrieve",
+                "description": "Recheck current task access and integrity before serving private bytes.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "attachment_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/collaborators/": {
+            "get": {
+                "operationId": "workspaces_tasks_collaborators_list",
+                "description": "Current collaborators with public identities and addition times.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CollaboratorOutput"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "workspaces_tasks_collaborators_update",
+                "description": "Admins replace the set on TODO or IN_PROGRESS tasks. An empty array clears it.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CollaboratorInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CollaboratorOutput"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/comments/": {
+            "get": {
+                "operationId": "workspaces_tasks_comments_list",
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "required": false,
+                        "in": "query",
+                        "description": "The pagination cursor value.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedCommentOutputList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "workspaces_tasks_comments_create",
+                "description": "Visible task only. Mention IDs must independently have task access.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CommentInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CommentOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/comments/{comment_id}/": {
+            "patch": {
+                "operationId": "workspaces_tasks_comments_partial_update",
+                "description": "Author only. Omit mention IDs to retain them or supply a replacement list.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "comment_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedCommentInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CommentOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "workspaces_tasks_comments_destroy",
+                "description": "Author or Admin. Leaves a blank tombstone in cursor history.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "comment_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            }
+        },
+        "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/dependencies/": {
+            "get": {
+                "operationId": "workspaces_tasks_dependencies_retrieve",
+                "description": "Visible prerequisites and up to 200 visible direct dependents.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DependencyOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "workspaces_tasks_dependencies_update",
+                "description": "Admins replace a TODO task's prerequisites. An empty array clears them.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "task_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "workspace_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "workspaces"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DependencyInput"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DependencyOutput"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Error503"
+                    }
+                }
             }
         },
         "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/reject/": {
@@ -1522,7 +3586,7 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Other admin only. Nonblank feedback on the exact attempt returns work to IN_PROGRESS."
+                "description": "Independent admin only. Nonblank feedback on the exact attempt returns work to IN_PROGRESS."
             }
         },
         "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/start/": {
@@ -1587,7 +3651,7 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Assignee only. TODO to IN_PROGRESS. Empty body."
+                "description": "Assignee only. Unblocked TODO to IN_PROGRESS. Empty body."
             }
         },
         "/api/v1/workspaces/{workspace_id}/tasks/{task_id}/submissions/": {
@@ -1746,7 +3810,7 @@
                         "$ref": "#/components/responses/Error503"
                     }
                 },
-                "description": "Assignee only, IN_PROGRESS. Nonblank notes and another eligible admin required."
+                "description": "Assignee only, unblocked IN_PROGRESS. Nonblank notes and another eligible admin required."
             }
         }
     },
@@ -1770,17 +3834,28 @@
                     "MEMBER_ADDED",
                     "MEMBER_ROLE_CHANGED",
                     "MEMBER_REMOVED",
+                    "CHANNEL_CREATED",
+                    "CHANNEL_RENAMED",
+                    "CHANNEL_ARCHIVED",
                     "TASK_CREATED",
                     "TASK_UPDATED",
                     "TASK_ASSIGNED",
                     "TASK_STARTED",
                     "TASK_SUBMITTED",
+                    "DEPENDENCIES_UPDATED",
+                    "ATTACHMENT_READY",
+                    "ATTACHMENT_REMOVED",
+                    "TASK_UNBLOCKED",
                     "TASK_APPROVED",
                     "TASK_REJECTED",
+                    "COLLABORATORS_UPDATED",
+                    "COMMENT_CREATED",
+                    "COMMENT_EDITED",
+                    "COMMENT_DELETED",
                     "TASK_DELETED"
                 ],
                 "type": "string",
-                "description": "* `WORKSPACE_CREATED` - Workspace Created\n* `WORKSPACE_UPDATED` - Workspace Updated\n* `MEMBER_ADDED` - Member Added\n* `MEMBER_ROLE_CHANGED` - Member Role Changed\n* `MEMBER_REMOVED` - Member Removed\n* `TASK_CREATED` - Task Created\n* `TASK_UPDATED` - Task Updated\n* `TASK_ASSIGNED` - Task Assigned\n* `TASK_STARTED` - Task Started\n* `TASK_SUBMITTED` - Task Submitted\n* `TASK_APPROVED` - Task Approved\n* `TASK_REJECTED` - Task Rejected\n* `TASK_DELETED` - Task Deleted"
+                "description": "* `WORKSPACE_CREATED` - Workspace Created\n* `WORKSPACE_UPDATED` - Workspace Updated\n* `MEMBER_ADDED` - Member Added\n* `MEMBER_ROLE_CHANGED` - Member Role Changed\n* `MEMBER_REMOVED` - Member Removed\n* `CHANNEL_CREATED` - Channel Created\n* `CHANNEL_RENAMED` - Channel Renamed\n* `CHANNEL_ARCHIVED` - Channel Archived\n* `TASK_CREATED` - Task Created\n* `TASK_UPDATED` - Task Updated\n* `TASK_ASSIGNED` - Task Assigned\n* `TASK_STARTED` - Task Started\n* `TASK_SUBMITTED` - Task Submitted\n* `DEPENDENCIES_UPDATED` - Dependencies Updated\n* `ATTACHMENT_READY` - Attachment Ready\n* `ATTACHMENT_REMOVED` - Attachment Removed\n* `TASK_UNBLOCKED` - Task Unblocked\n* `TASK_APPROVED` - Task Approved\n* `TASK_REJECTED` - Task Rejected\n* `COLLABORATORS_UPDATED` - Collaborators Updated\n* `COMMENT_CREATED` - Comment Created\n* `COMMENT_EDITED` - Comment Edited\n* `COMMENT_DELETED` - Comment Deleted\n* `TASK_DELETED` - Task Deleted"
             },
             "ActivityOutput": {
                 "type": "object",
@@ -1817,6 +3892,56 @@
                     "workspace"
                 ]
             },
+            "Alert": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "workspace": {
+                        "$ref": "#/components/schemas/WorkspaceSummary"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/TypeEnum"
+                    },
+                    "title": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "body": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "read_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "target": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Target"
+                            }
+                        ],
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "body",
+                    "created_at",
+                    "id",
+                    "target",
+                    "title",
+                    "type",
+                    "workspace"
+                ]
+            },
             "ApproveInput": {
                 "type": "object",
                 "properties": {
@@ -1834,6 +3959,222 @@
                     "submission_id"
                 ],
                 "additionalProperties": false
+            },
+            "AttachmentStatus": {
+                "enum": [
+                    "PENDING",
+                    "READY",
+                    "FAILED",
+                    "DELETED"
+                ],
+                "type": "string",
+                "description": "* `PENDING` - Pending\n* `READY` - Ready\n* `FAILED` - Failed\n* `DELETED` - Deleted"
+            },
+            "ChannelInput": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "required": [
+                    "name"
+                ],
+                "additionalProperties": false
+            },
+            "ChannelOutput": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "workspace": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "created_by": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "archived_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_sequence": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 0,
+                        "format": "int64"
+                    },
+                    "last_read_sequence": {
+                        "type": "integer"
+                    },
+                    "unread_count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "created_by",
+                    "id",
+                    "last_read_sequence",
+                    "name",
+                    "unread_count",
+                    "updated_at",
+                    "workspace"
+                ]
+            },
+            "CollaboratorInput": {
+                "type": "object",
+                "properties": {
+                    "user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "maxItems": 20
+                    }
+                },
+                "required": [
+                    "user_ids"
+                ],
+                "additionalProperties": false
+            },
+            "CollaboratorOutput": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/PublicUser"
+                    },
+                    "added_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "added_at",
+                    "user"
+                ]
+            },
+            "CommentInput": {
+                "type": "object",
+                "properties": {
+                    "body": {
+                        "type": "string",
+                        "maxLength": 4000
+                    },
+                    "mentioned_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "body"
+                ],
+                "additionalProperties": false
+            },
+            "CommentOutput": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "task": {
+                        "type": "integer"
+                    },
+                    "author": {
+                        "$ref": "#/components/schemas/PublicUser"
+                    },
+                    "body": {
+                        "type": "string",
+                        "maxLength": 4000
+                    },
+                    "mentioned_users": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicUser"
+                        },
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "edited_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "deleted_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "can_edit": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "can_delete": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "author",
+                    "body",
+                    "can_delete",
+                    "can_edit",
+                    "created_at",
+                    "id",
+                    "mentioned_users",
+                    "task"
+                ]
+            },
+            "Count": {
+                "type": "object",
+                "properties": {
+                    "unread_count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "unread_count"
+                ]
             },
             "Credentials": {
                 "type": "object",
@@ -1864,11 +4205,47 @@
                     "csrf_token"
                 ]
             },
+            "Cursor": {
+                "type": "object",
+                "properties": {
+                    "last_read_sequence": {
+                        "type": "integer"
+                    },
+                    "unread_count": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "last_read_sequence",
+                    "unread_count"
+                ]
+            },
+            "Cutoff": {
+                "type": "object",
+                "properties": {
+                    "workspace_id": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 1,
+                        "format": "int64"
+                    },
+                    "through_id": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 1,
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "through_id"
+                ],
+                "additionalProperties": false
+            },
             "DashboardOutput": {
                 "type": "object",
                 "properties": {
                     "scope": {
-                        "$ref": "#/components/schemas/ScopeEnum"
+                        "$ref": "#/components/schemas/DashboardOutputScopeEnum"
                     },
                     "as_of_date": {
                         "type": "string",
@@ -1879,14 +4256,30 @@
                     },
                     "assigned_to_me": {
                         "$ref": "#/components/schemas/Metrics"
+                    },
+                    "participating_in": {
+                        "$ref": "#/components/schemas/Metrics"
+                    },
+                    "collaborating_on": {
+                        "$ref": "#/components/schemas/Metrics"
                     }
                 },
                 "required": [
                     "as_of_date",
                     "assigned_to_me",
+                    "collaborating_on",
+                    "participating_in",
                     "scope",
                     "summary"
                 ]
+            },
+            "DashboardOutputScopeEnum": {
+                "enum": [
+                    "WORKSPACE",
+                    "PERSONAL"
+                ],
+                "type": "string",
+                "description": "* `WORKSPACE` - WORKSPACE\n* `PERSONAL` - PERSONAL"
             },
             "DecisionEnum": {
                 "enum": [
@@ -1896,6 +4289,283 @@
                 ],
                 "type": "string",
                 "description": "* `PENDING` - Pending\n* `APPROVED` - Approved\n* `REJECTED` - Rejected"
+            },
+            "DemoSnapshot": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "tasks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExampleTask"
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "tasks"
+                ]
+            },
+            "DependencyInput": {
+                "type": "object",
+                "properties": {
+                    "prerequisite_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "maxItems": 50
+                    }
+                },
+                "required": [
+                    "prerequisite_ids"
+                ],
+                "additionalProperties": false
+            },
+            "DependencyOutput": {
+                "type": "object",
+                "properties": {
+                    "prerequisites": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RelatedTask"
+                        }
+                    },
+                    "hidden_unmet_count": {
+                        "type": "integer"
+                    },
+                    "is_blocked": {
+                        "type": "boolean"
+                    },
+                    "dependents": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RelatedTask"
+                        }
+                    },
+                    "truncated": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "dependents",
+                    "hidden_unmet_count",
+                    "is_blocked",
+                    "prerequisites",
+                    "truncated"
+                ]
+            },
+            "ExampleTask": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "owner": {
+                        "type": "string"
+                    },
+                    "requires": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "owner",
+                    "requires",
+                    "status",
+                    "title"
+                ]
+            },
+            "FileOutput": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "original_name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "content_type": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "size_bytes": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 0,
+                        "format": "int64"
+                    },
+                    "sha256": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/AttachmentStatus"
+                    },
+                    "uploaded_by": {
+                        "$ref": "#/components/schemas/PublicUser"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "ready_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "failure_code": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 40
+                    },
+                    "linked": {
+                        "type": "boolean",
+                        "default": true
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "content_type",
+                    "created_at",
+                    "expires_at",
+                    "id",
+                    "original_name",
+                    "sha256",
+                    "size_bytes",
+                    "uploaded_by"
+                ]
+            },
+            "GraphEdge": {
+                "type": "object",
+                "properties": {
+                    "prerequisite_id": {
+                        "type": "integer"
+                    },
+                    "task_id": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "prerequisite_id",
+                    "task_id"
+                ]
+            },
+            "GraphNode": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/TaskStatus"
+                    },
+                    "priority": {
+                        "$ref": "#/components/schemas/PriorityEnum"
+                    },
+                    "hidden_unmet_count": {
+                        "type": "integer"
+                    },
+                    "is_blocked": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "hidden_unmet_count",
+                    "id",
+                    "is_blocked",
+                    "title"
+                ]
+            },
+            "GraphOutput": {
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "$ref": "#/components/schemas/GraphOutputScopeEnum"
+                    },
+                    "nodes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GraphNode"
+                        }
+                    },
+                    "edges": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GraphEdge"
+                        }
+                    },
+                    "truncated": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "edges",
+                    "nodes",
+                    "scope",
+                    "truncated"
+                ]
+            },
+            "GraphOutputScopeEnum": {
+                "enum": [
+                    "WORKSPACE",
+                    "PERSONAL_PARTICIPATION"
+                ],
+                "type": "string",
+                "description": "* `WORKSPACE` - WORKSPACE\n* `PERSONAL_PARTICIPATION` - PERSONAL_PARTICIPATION"
+            },
+            "History": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MessageOutput"
+                        }
+                    },
+                    "next_before_sequence": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "next_after_sequence": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "has_more": {
+                        "type": "boolean"
+                    },
+                    "high_water_sequence": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "has_more",
+                    "high_water_sequence",
+                    "next_after_sequence",
+                    "next_before_sequence",
+                    "results"
+                ]
             },
             "LoginResponse": {
                 "type": "object",
@@ -1962,6 +4632,73 @@
                     "user"
                 ]
             },
+            "MessageOutput": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "channel_id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "sequence": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 0,
+                        "format": "int64"
+                    },
+                    "client_message_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "sender": {
+                        "$ref": "#/components/schemas/PublicUser"
+                    },
+                    "body": {
+                        "type": "string",
+                        "maxLength": 4000
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "mentioned_users": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicUser"
+                        },
+                        "readOnly": true
+                    },
+                    "task_ref": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/TaskLink"
+                            }
+                        ],
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "task_ref_unavailable": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "body",
+                    "channel_id",
+                    "created_at",
+                    "id",
+                    "mentioned_users",
+                    "sender",
+                    "sequence",
+                    "task_ref",
+                    "task_ref_unavailable"
+                ]
+            },
             "Metrics": {
                 "type": "object",
                 "properties": {
@@ -1972,6 +4709,9 @@
                         "type": "integer"
                     },
                     "completed": {
+                        "type": "integer"
+                    },
+                    "blocked": {
                         "type": "integer"
                     },
                     "overdue": {
@@ -1987,11 +4727,55 @@
                 },
                 "required": [
                     "awaiting_approval",
+                    "blocked",
                     "completed",
                     "completion_rate",
                     "overdue",
                     "pending",
                     "total"
+                ]
+            },
+            "Options": {
+                "type": "object",
+                "properties": {
+                    "MENTIONS": {
+                        "type": "boolean"
+                    },
+                    "DEADLINE_REMINDERS": {
+                        "type": "boolean"
+                    },
+                    "OVERDUE_REMINDERS": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "DEADLINE_REMINDERS",
+                    "MENTIONS",
+                    "OVERDUE_REMINDERS"
+                ],
+                "additionalProperties": false
+            },
+            "Page": {
+                "type": "object",
+                "properties": {
+                    "next_cursor": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "has_more": {
+                        "type": "boolean"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Alert"
+                        }
+                    }
+                },
+                "required": [
+                    "has_more",
+                    "next_cursor",
+                    "results"
                 ]
             },
             "PaginatedActivityOutputList": {
@@ -2023,6 +4807,91 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ActivityOutput"
+                        }
+                    }
+                }
+            },
+            "PaginatedChannelOutputList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "next",
+                    "previous",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ChannelOutput"
+                        }
+                    }
+                }
+            },
+            "PaginatedCommentOutputList": {
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "properties": {
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CommentOutput"
+                        }
+                    }
+                }
+            },
+            "PaginatedFileOutputList": {
+                "type": "object",
+                "required": [
+                    "results"
+                ],
+                "properties": {
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\""
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FileOutput"
                         }
                     }
                 }
@@ -2159,6 +5028,60 @@
                     }
                 }
             },
+            "ParticipantOutput": {
+                "type": "object",
+                "properties": {
+                    "user": {
+                        "$ref": "#/components/schemas/PublicUser"
+                    },
+                    "participant_type": {
+                        "type": "string",
+                        "maxLength": 20
+                    }
+                },
+                "required": [
+                    "participant_type",
+                    "user"
+                ]
+            },
+            "PatchedChannelInput": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+            },
+            "PatchedCommentInput": {
+                "type": "object",
+                "properties": {
+                    "body": {
+                        "type": "string",
+                        "maxLength": 4000
+                    },
+                    "mentioned_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "maxItems": 10
+                    }
+                },
+                "required": [
+                    "body"
+                ],
+                "additionalProperties": false
+            },
             "PatchedRolePatch": {
                 "type": "object",
                 "properties": {
@@ -2220,6 +5143,28 @@
                 },
                 "minProperties": 1,
                 "additionalProperties": false
+            },
+            "Prerequisites": {
+                "type": "object",
+                "properties": {
+                    "prerequisites": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RelatedTask"
+                        }
+                    },
+                    "hidden_unmet_count": {
+                        "type": "integer"
+                    },
+                    "is_blocked": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "hidden_unmet_count",
+                    "is_blocked",
+                    "prerequisites"
+                ]
             },
             "PriorityEnum": {
                 "enum": [
@@ -2292,6 +5237,21 @@
                     "username"
                 ]
             },
+            "ReadInput": {
+                "type": "object",
+                "properties": {
+                    "last_read_sequence": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 0,
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "last_read_sequence"
+                ],
+                "additionalProperties": false
+            },
             "Registration": {
                 "type": "object",
                 "properties": {
@@ -2343,23 +5303,62 @@
                 ],
                 "additionalProperties": false
             },
-            "ScopeEnum": {
-                "enum": [
-                    "WORKSPACE",
-                    "PERSONAL"
-                ],
-                "type": "string",
-                "description": "* `WORKSPACE` - WORKSPACE\n* `PERSONAL` - PERSONAL"
+            "RelatedTask": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/TaskStatus"
+                    },
+                    "priority": {
+                        "$ref": "#/components/schemas/PriorityEnum"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title"
+                ]
             },
-            "StatusEnum": {
-                "enum": [
-                    "TODO",
-                    "IN_PROGRESS",
-                    "SUBMITTED",
-                    "APPROVED"
+            "SendInput": {
+                "type": "object",
+                "properties": {
+                    "client_message_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "body": {
+                        "type": "string",
+                        "maxLength": 4000
+                    },
+                    "mentioned_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "maxItems": 10
+                    },
+                    "task_ref_id": {
+                        "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 1,
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "body",
+                    "client_message_id"
                 ],
-                "type": "string",
-                "description": "* `TODO` - Todo\n* `IN_PROGRESS` - In Progress\n* `SUBMITTED` - Submitted\n* `APPROVED` - Approved"
+                "additionalProperties": false
             },
             "SubmissionOutput": {
                 "type": "object",
@@ -2410,13 +5409,33 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    },
+                    "participant_snapshot": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ParticipantOutput"
+                        }
+                    },
+                    "reviewer_eligible": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "attachments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FileOutput"
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
+                    "attachments",
                     "attempt_number",
                     "id",
                     "notes",
+                    "participant_snapshot",
                     "reviewed_by",
+                    "reviewer_eligible",
                     "submitted_at",
                     "submitted_by",
                     "task"
@@ -2425,6 +5444,14 @@
             "SubmitInput": {
                 "type": "object",
                 "properties": {
+                    "attachment_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "maxItems": 5
+                    },
                     "notes": {
                         "type": "string"
                     }
@@ -2433,6 +5460,40 @@
                     "notes"
                 ],
                 "additionalProperties": false
+            },
+            "Target": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "workspace_id": {
+                        "type": "integer"
+                    },
+                    "task_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "message_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "submission_id": {
+                        "type": "integer",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "id",
+                    "message_id",
+                    "submission_id",
+                    "task_id",
+                    "type",
+                    "workspace_id"
+                ]
             },
             "TaskCreate": {
                 "type": "object",
@@ -2456,6 +5517,26 @@
                     },
                     "priority": {
                         "$ref": "#/components/schemas/PriorityEnum"
+                    },
+                    "prerequisite_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "maxItems": 50
+                    },
+                    "collaborator_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "maximum": 9223372036854775807,
+                            "minimum": 1,
+                            "format": "int64"
+                        },
+                        "maxItems": 20
                     }
                 },
                 "required": [
@@ -2492,7 +5573,7 @@
                         "$ref": "#/components/schemas/PriorityEnum"
                     },
                     "status": {
-                        "$ref": "#/components/schemas/StatusEnum"
+                        "$ref": "#/components/schemas/TaskStatus"
                     },
                     "deadline": {
                         "type": "string",
@@ -2522,6 +5603,33 @@
                         "format": "date-time",
                         "nullable": true
                     },
+                    "is_blocked": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "unmet_prerequisite_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "collaborators": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicUser"
+                        },
+                        "readOnly": true
+                    },
+                    "participation_role": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "pending_attachment_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "reviewer_eligible": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "progress_notes": {
                         "type": "string"
                     },
@@ -2533,19 +5641,57 @@
                         ],
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "allowed_actions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
+                    "dependencies": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Prerequisites"
+                            }
+                        ],
+                        "readOnly": true
                     }
                 },
                 "required": [
+                    "allowed_actions",
                     "assigned_to",
+                    "collaborators",
                     "created_at",
                     "created_by",
                     "current_submission",
                     "deadline",
+                    "dependencies",
                     "id",
+                    "is_blocked",
                     "is_overdue",
+                    "participation_role",
+                    "pending_attachment_count",
+                    "reviewer_eligible",
                     "title",
+                    "unmet_prerequisite_count",
                     "updated_at",
                     "workspace"
+                ]
+            },
+            "TaskLink": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title"
                 ]
             },
             "TaskRow": {
@@ -2575,7 +5721,7 @@
                         "$ref": "#/components/schemas/PriorityEnum"
                     },
                     "status": {
-                        "$ref": "#/components/schemas/StatusEnum"
+                        "$ref": "#/components/schemas/TaskStatus"
                     },
                     "deadline": {
                         "type": "string",
@@ -2604,19 +5750,129 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    },
+                    "is_blocked": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "unmet_prerequisite_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "collaborators": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicUser"
+                        },
+                        "readOnly": true
+                    },
+                    "participation_role": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "pending_attachment_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "reviewer_eligible": {
+                        "type": "boolean",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "assigned_to",
+                    "collaborators",
                     "created_at",
                     "created_by",
                     "deadline",
                     "id",
+                    "is_blocked",
                     "is_overdue",
+                    "participation_role",
+                    "pending_attachment_count",
+                    "reviewer_eligible",
                     "title",
+                    "unmet_prerequisite_count",
                     "updated_at",
                     "workspace"
                 ]
+            },
+            "TaskStatus": {
+                "enum": [
+                    "TODO",
+                    "IN_PROGRESS",
+                    "SUBMITTED",
+                    "APPROVED"
+                ],
+                "type": "string",
+                "description": "* `TODO` - Todo\n* `IN_PROGRESS` - In Progress\n* `SUBMITTED` - Submitted\n* `APPROVED` - Approved"
+            },
+            "TicketOutput": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "expires_at",
+                    "ticket"
+                ]
+            },
+            "TypeEnum": {
+                "enum": [
+                    "TASK_ASSIGNED",
+                    "OWNER_CHANGED",
+                    "COLLABORATOR_ADDED",
+                    "TASK_SUBMITTED",
+                    "TASK_UNBLOCKED",
+                    "TASK_APPROVED",
+                    "TASK_REJECTED",
+                    "MEMBER_ADDED",
+                    "DEADLINE_APPROACHING",
+                    "TASK_OVERDUE",
+                    "CHAT_MENTIONED",
+                    "COMMENT_MENTIONED"
+                ],
+                "type": "string",
+                "description": "* `TASK_ASSIGNED` - Task Assigned\n* `OWNER_CHANGED` - Owner Changed\n* `COLLABORATOR_ADDED` - Collaborator Added\n* `TASK_SUBMITTED` - Task Submitted\n* `TASK_UNBLOCKED` - Task Unblocked\n* `TASK_APPROVED` - Task Approved\n* `TASK_REJECTED` - Task Rejected\n* `MEMBER_ADDED` - Member Added\n* `DEADLINE_APPROACHING` - Deadline Approaching\n* `TASK_OVERDUE` - Task Overdue\n* `CHAT_MENTIONED` - Chat Mentioned\n* `COMMENT_MENTIONED` - Comment Mentioned"
+            },
+            "Updated": {
+                "type": "object",
+                "properties": {
+                    "unread_count": {
+                        "type": "integer"
+                    },
+                    "updated": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "unread_count",
+                    "updated"
+                ]
+            },
+            "UploadInput": {
+                "type": "object",
+                "properties": {
+                    "client_upload_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "file": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                },
+                "required": [
+                    "client_upload_id",
+                    "file"
+                ],
+                "additionalProperties": false
             },
             "WorkflowOutput": {
                 "type": "object",
@@ -2701,6 +5957,21 @@
                 ],
                 "type": "string",
                 "description": "* `ADMIN` - Admin\n* `MEMBER` - Member"
+            },
+            "WorkspaceSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ]
             },
             "ApiError": {
                 "type": "object",
@@ -2840,8 +6111,36 @@
                     }
                 }
             },
+            "Error413": {
+                "description": "File too large",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ApiError"
+                        },
+                        "example": {
+                            "code": "file_too_large",
+                            "detail": "Maximum file size is 10 MiB."
+                        }
+                    }
+                }
+            },
+            "Error415": {
+                "description": "Unsupported file type",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ApiError"
+                        },
+                        "example": {
+                            "code": "unsupported_media_type",
+                            "detail": "Unsupported file type."
+                        }
+                    }
+                }
+            },
             "Error503": {
-                "description": "Quota store unavailable",
+                "description": "Service unavailable",
                 "content": {
                     "application/json": {
                         "schema": {

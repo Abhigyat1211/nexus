@@ -88,7 +88,7 @@ class ReadTests(Scenario, TestCase):
         data = result.json()
         self.assertEqual(data["as_of_date"], str(self.today))
         self.assertEqual(data["scope"], "WORKSPACE")
-        self.assertEqual(data["summary"], dict(total=3, pending=2, completed=1, overdue=1,
+        self.assertEqual(data["summary"], dict(total=3, pending=2, completed=1, overdue=1, blocked=0,
                                                awaiting_approval=1, completion_rate=33.3))
         self.assertEqual(data["assigned_to_me"]["total"], 1)
         self.assertEqual(data["assigned_to_me"]["overdue"], 0)
@@ -107,8 +107,8 @@ class ReadTests(Scenario, TestCase):
     def test_real_cache_keys_ttl_query_counts_and_demotion(self):
         key = metric_key(self.ws.pk, self.today)
         mine = metric_key(self.ws.pk, self.today, self.bob.pk)
-        self.assertEqual(key, f"nexus:v1:dashboard:w:{self.ws.pk}:all:{self.today}")
-        self.assertEqual(mine, f"nexus:v1:dashboard:w:{self.ws.pk}:u:{self.bob.pk}:{self.today}")
+        self.assertEqual(key, f"nexus:v3:dashboard:w:{self.ws.pk}:all:{self.today}")
+        self.assertEqual(mine, f"nexus:v3:dashboard:w:{self.ws.pk}:u:{self.bob.pk}:{self.today}")
         self.assertEqual(redis_key(key, "", 1), key)
         with self.assertNumQueries(3):
             cold = dashboard(self.bob, self.ws.pk)
@@ -117,7 +117,7 @@ class ReadTests(Scenario, TestCase):
         with self.assertNumQueries(2):
             dashboard(self.cara, self.ws.pk)
         self.assertEqual(self.cache.get(key), cold["summary"])
-        self.assertEqual(self.cache.get(mine), cold["assigned_to_me"])
+        self.assertEqual(self.cache.get(mine)["assigned_to_me"], cold["assigned_to_me"])
         with Redis.from_url(settings.CACHES["dashboard"]["LOCATION"]) as redis:
             self.assertIn(redis.ttl(self.cache.make_key(key)), range(1, 61))
         with self.captureOnCommitCallbacks(execute=True):
@@ -231,19 +231,29 @@ class ReadTests(Scenario, TestCase):
                 with CaptureQueriesContext(connection) as captured:
                     response = self.admin.get(path)
                 self.assertEqual(response.status_code, 200, response.content)
-                self.assertEqual(len(captured), 4, captured.captured_queries)
+                self.assertEqual(len(captured), 5 if path == self.tasks else 4, captured.captured_queries)
                 self.assertEqual(len(response.json()["results"]), min(20, response.json()["count"]))
+
+    def test_public_demo_is_isolated(self):
+        path = "/api/v1/demo/"
+        client = APIClient()
+        with self.assertNumQueries(0):
+            sample = client.get(path)
+        self.assertEqual(sample.status_code, 200)
+        self.assertEqual(set(sample.json()), {"name", "tasks"})
+        self.assertEqual(sample.json(), self.admin.get(path).json())
+        self.assertEqual(client.post(path, {}).status_code, 405)
 
     def test_schema_and_docs(self):
         client = APIClient()
         schema = client.get("/api/schema/", HTTP_ACCEPT="application/vnd.oai.openapi+json")
         self.assertEqual(schema.status_code, 200)
         paths = schema.data["paths"]
-        self.assertEqual(sum(len(ops) for ops in paths.values()), 26)
+        self.assertEqual(sum(len(ops) for ops in paths.values()), 55)
         self.assertEqual(client.get("/api/docs/").status_code, 200)
         params = paths["/api/v1/workspaces/{workspace_id}/tasks/"]["get"]["parameters"]
         self.assertEqual({p["name"] for p in params}, {"workspace_id", "page", "page_size", "ordering",
                          "search", "status", "priority", "assignee", "deadline_from", "deadline_to",
-                         "assigned_to_me", "overdue"})
+                         "assigned_to_me", "overdue", "blocked", "participation"})
         self.assertEqual(set(self.admin.get(self.dash).json()),
                          set(schema.data["components"]["schemas"]["DashboardOutput"]["properties"]))

@@ -1,4 +1,38 @@
-# Phase 8 frontend
+# Nexus 2.0 frontend integration
+
+Start [Uvicorn and Vite](../README.md#start-locally) and the [background workers](notifications.md#windows-startup).
+Use the same browser origin throughout the session. The local Vite proxy routes /api and /ws to port 8000.
+
+| Route | Function |
+|---|---|
+| / and /demo | Public introduction and isolated, read-only sample workspace |
+| /w/:workspaceId/dependencies | Scoped DAG with zoom, scrolling, list view and optional root/depth |
+| /w/:workspaceId/chat/:channelId? | Workspace channels, mentions, visible task links, unread cursors and archived history |
+| /notifications | Account inbox with workspace/type/read filters, read actions and category preferences |
+
+The signed-in shell owns Realtime.jsx. It uses the shared Axios client for one-use tickets, reconnects with
+backoff and refreshes unread counts from the API. The socket never receives a refresh token.
+useConversation.js merges live and historical messages by sequence. A gap or reconnect fetches history
+after the last contiguous sequence. The REST fallback and explicit retry reuse the client message UUID.
+Draft chat text lives in the current screen only. Channel history is visible to all current workspace members.
+
+On task detail, Collaboration.jsx manages participant and prerequisite sets separately from metadata edits.
+Files.jsx sends one file per multipart request. The server must confirm READY before it can be selected.
+Only selected file IDs are sent for review. Approval rows show pending file count and reviewer eligibility
+from the task query. Task detail checks allowed_actions and submits the displayed attempt ID.
+The API remains authoritative after role changes and conflicts.
+
+The original visual tokens and components remain in use. styles/features.css adapts the layout for these
+surfaces. The 16 Nexus 2.0 references inform styles/finish.css, which uses the
+shared palette, typography and shadows in styles/tokens.css.
+
+- The public preview shares the demo page's credential-free fetch. Signed-in pages only use scoped API data.
+- The dashboard uses aggregate counts as links to filtered lists. This avoids guessing which items need attention from a single page of results.
+- Task lists keep search visible. More filters holds date, participation and dependency controls and indicates active filters in the URL.
+- The graph separates tasks without visible links. These tasks can still have private blockers.
+- At narrow widths the menu expands on demand, task rows become cards and channels stack above chat.
+- For visual regression checks, set $env:NEXUS_SCREENSHOTS='1' before running the browser suites. Inspect frontend/test-results at 1280, 768 and 375 pixels.
+
 
 ## Stitch screen map
 
@@ -8,14 +42,14 @@ The 11 HTML exports under design/stitch_nexus_neo_brutalist_task_system are visu
 | --- | --- | --- |
 | 01–02 | /login, /register | Account |
 | 03, 11 | /workspaces, /w/:id/settings | Workspaces, Settings |
-| 04 | /w/:id/dashboard | Dashboard with scoped Timeline and personal tasks |
+| 04 | /w/:id/dashboard | Dashboard with scoped Timeline and workload links |
 | 05, 06, 08 | /w/:id/tasks, my-tasks, approvals | Tasks and TaskFilters |
 | 07 | /w/:id/tasks/:taskId and tasks/new | TaskDetail and TaskForm |
 | 09, 10 | /w/:id/members, activity | Members and Activity |
 
-The header collapses at 1150px to leave room for actual workspace names. Below 768px task and member rows become labeled cards. Dashboard metrics wrap from six to three to two columns. Workspace creation and member addition use native dialogs. Task creation keeps its existing URL and editing stays inline.
+The header collapses at 1150px to leave room for actual workspace names. Below 768px task and member rows become labeled cards. Dashboard metrics wrap from seven to three to two columns. Workspace creation and member addition use native dialogs. Task creation keeps its existing URL and editing stays inline.
 
-The personal dashboard displays the six metrics returned by the API and up to three recent personal tasks. Approval rows use attempt number and update time. Submission text and exact submission time come from detail. Workspace cards omit unavailable member counts and last-active times. Activity retains the supported task and action filters.
+The dashboard shows seven scoped metrics, separate owner and collaborator workloads, and up to three personal tasks. Approval rows include the attempt number, file count and eligibility. Submission text and exact submission time come from detail. Workspace cards omit unavailable member counts and last-active times. Activity retains the supported task and action filters.
 
 To save desktop, tablet and phone screenshots of local test fixtures set `$env:NEXUS_SCREENSHOTS="1"` before running the browser command below. Output goes to ignored frontend/test-results. Assertions check page width at 1280, 768 and 375 pixels.
 
@@ -54,7 +88,20 @@ npm.cmd run build --prefix frontend
 .\.venv\Scripts\python.exe backend/manage.py test tests.browser_smoke --keepdb --noinput
 ```
 
-The last command requires Chrome, free port 5187 and disposable local nexus_test. Django flushes test data even with --keepdb. backend/tests/browser_smoke.py seeds temporary accounts and runs frontend/tests/browser.mjs against live Django via Vite. Only this test shortens access lifetime to eight seconds and uses HTTP cookies. To try Edge set $env:NEXUS_BROWSER='msedge' first.
+To run the second Chrome scenario, use a fresh terminal or clear the flag after the test.
+
+```powershell
+$env:NEXUS_V2 = '1'
+.\.venv\Scripts\python.exe backend/manage.py test tests.browser_smoke --keepdb --noinput
+Remove-Item Env:NEXUS_V2
+```
+
+The extension run checks the demo, prerequisite approval, collaborator permissions, comment mentions, private
+upload and download, live delivery, deliberate socket loss and recovery, channel creation, inbox and preferences.
+The browser harness starts a temporary ASGI process for the WebSocket path. Preexisting test outbox events
+are consumed before launching the browser, so interactive inbox delivery by Celery requires its own smoke test.
+
+The browser command requires Chrome, free port 5187 and disposable local nexus_test. Django flushes test data even with --keepdb. backend/tests/browser_smoke.py seeds temporary accounts and runs frontend/tests/browser.mjs against live Django via Vite. The original browser scenario shortens access lifetime to eight seconds. Both use local HTTP test cookies. To try Edge set $env:NEXUS_BROWSER='msedge' first.
 
 Verified locally in Chrome. Covered CSRF, reload, two expired requests sharing one refresh, role isolation, task CRUD, search, both review decisions, stale review recovery, history, activity, registration, workspace and membership changes. The logout failure check deliberately interrupted the request before retrying. ESLint, three tests in frontend/tests/session.test.js and the production build passed.
 

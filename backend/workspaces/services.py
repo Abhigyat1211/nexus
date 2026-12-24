@@ -3,8 +3,11 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from accounts.models import User
+from chat.live import access_changed
+from chat.models import ChatChannel, ChannelReadState
 from activity.models import Action
 from activity.services import record_event
+from events.services import emit
 from common.errors import Conflict
 from dashboard.invalidation import invalidate_after_commit
 from tasks.selectors import check_membership_change
@@ -24,6 +27,7 @@ def lock_workspace(actor, workspace_id):
 def create_workspace(actor, *, name, description=""):
     # A new workspace has no existing row to lock.
     workspace = Workspace.objects.create(name=name, description=description, created_by=actor)
+    ChatChannel.objects.create(workspace=workspace, name="general", created_by=actor)
     creator = WorkspaceMembership.objects.create(workspace=workspace, user=actor, role=Role.ADMIN)
     record_event(workspace, actor, Action.WORKSPACE_CREATED, name=name)
     invalidate_after_commit(workspace.pk, actor.pk)
@@ -56,8 +60,15 @@ def add_member(actor, workspace_id, *, username, role=Role.MEMBER):
             if user is None:
                 raise ValidationError({"username": ["Username unavailable."]})
             member = WorkspaceMembership.objects.create(workspace=workspace, user=user, role=role)
+            # Joining does not turn past conversations into unread messages.
+            ChannelReadState.objects.bulk_create([
+                ChannelReadState(channel_id=pk, user=user, last_read_sequence=seq)
+                for pk, seq in workspace.channels.filter(last_sequence__gt=0).values_list("pk", "last_sequence")
+            ])
+            access_changed(workspace.pk, user.pk)
             record_event(workspace, actor, Action.MEMBER_ADDED,
                          membership_id=member.pk, user_id=user.pk, role=role)
+            emit("MEMBER_ADDED", workspace, actor, "MEMBERSHIP", member.pk, [user.pk], mutation=member.pk)
             invalidate_after_commit(workspace.pk, user.pk)
             return member
     except IntegrityError as exc:
@@ -92,6 +103,7 @@ def change_role(actor, workspace_id, membership_id, *, role):
     previous = member.role
     member.role = role
     member.save(update_fields=["role"])
+    access_changed(workspace.pk, member.user_id)
     record_event(workspace, actor, Action.MEMBER_ROLE_CHANGED, membership_id=member.pk,
                  user_id=member.user_id, from_role=previous, to_role=role)
     invalidate_after_commit(workspace.pk, member.user_id)
@@ -103,7 +115,9 @@ def remove_member(actor, workspace_id, membership_id):
     workspace, member = locked_member(actor, workspace_id, membership_id)
     ensure_admin_remains(workspace, member)
     check_membership_change(workspace, member, removing=True)
+    ChannelReadState.objects.filter(channel__workspace=workspace, user_id=member.user_id).delete()
     member.delete()
+    access_changed(workspace.pk, member.user_id)
     record_event(workspace, actor, Action.MEMBER_REMOVED, membership_id=membership_id,
                  user_id=member.user_id, role=member.role)
     invalidate_after_commit(workspace.pk, member.user_id)

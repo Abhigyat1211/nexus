@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/session'
 
 // Never render data from a previous URL, even before the cleanup effect runs.
-export function useResource(url) {
+export function useResource(url, revision = 0) {
   const [version, setVersion] = useState(0)
   const [result, setResult] = useState({})
   useEffect(() => {
@@ -15,12 +15,12 @@ export function useResource(url) {
       .then(response => save({ data: response.data }))
       .catch(error => save({ error }))
     return () => controller.abort()
-  }, [url, version])
+  }, [url, version, revision])
   const current = result.url === url && result.version === version
   return {
     data: current ? result.data : null,
     error: current ? result.error : null,
     loading: !current,
-    reload: () => setVersion(v => v + 1),
+    reload: useCallback(() => setVersion(v => v + 1), []),
   }
 }

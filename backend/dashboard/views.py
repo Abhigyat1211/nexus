@@ -10,6 +10,7 @@ class Metrics(serializers.Serializer):
     total = serializers.IntegerField()
     pending = serializers.IntegerField()
     completed = serializers.IntegerField()
+    blocked = serializers.IntegerField()
     overdue = serializers.IntegerField()
     awaiting_approval = serializers.IntegerField()
     completion_rate = serializers.FloatField()
@@ -20,6 +21,8 @@ class DashboardOutput(serializers.Serializer):
     as_of_date = serializers.DateField()
     summary = Metrics()
     assigned_to_me = Metrics()
+    participating_in = Metrics()
+    collaborating_on = Metrics()
 
 
 class DashboardView(APIView):

@@ -1,5 +1,7 @@
 .env
 .venv/
+/.private-files/
+/backend/staticfiles/
 __pycache__/
 *.py[cod]
 node_modules/
@@ -23,5 +25,6 @@ Thumbs.db
 coverage/
 *.sqlite3
 *.dump
+celerybeat-schedule*
 *.pem
 *.key

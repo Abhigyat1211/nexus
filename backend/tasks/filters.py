@@ -4,6 +4,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from common.pagination import validate_parameters
 from workspaces.models import Role
+from .selectors import collaborating, participating
 from .dates import overdue_condition
 from .models import Priority, Status, Task
 
@@ -18,8 +19,11 @@ class TaskFilters(filters.FilterSet):
     assignee = filters.CharFilter(field_name="assigned_to_id")
     deadline_from = filters.DateFilter(field_name="deadline", lookup_expr="gte")
     deadline_to = filters.DateFilter(field_name="deadline", lookup_expr="lte")
+    blocked = filters.ChoiceFilter(choices=BOOL, method="filter_blocked")
     overdue = filters.ChoiceFilter(choices=BOOL, method="filter_overdue")
     assigned_to_me = filters.ChoiceFilter(choices=BOOL, method="filter_mine")
+    participation = filters.ChoiceFilter(choices=[(s, s) for s in ("owned", "collaborating", "all_mine")],
+                                         method="filter_participation")
     ordering = filters.ChoiceFilter(choices=[(key, key) for key in ORDERS], method="order_rows")
 
     class Meta:
@@ -34,9 +38,17 @@ class TaskFilters(filters.FilterSet):
     def search_text(self, rows, name, value):
         return rows.filter(Q(title__icontains=value) | Q(description__icontains=value))
 
+    def filter_blocked(self, rows, name, value):
+        return rows.filter(is_blocked=value == "true")
+
     def filter_overdue(self, rows, name, value):
         condition = overdue_condition(self.today)
         return rows.filter(condition if value == "true" else ~condition)
+
+    def filter_participation(self, rows, name, value):
+        uid = self.membership.user_id
+        return rows.filter({"owned": Q(assigned_to_id=uid), "collaborating": Q(collaborating(uid)),
+                            "all_mine": participating(uid)}[value])
 
     def filter_mine(self, rows, name, value):
         return rows.filter(assigned_to_id=self.membership.user_id) if value == "true" else rows

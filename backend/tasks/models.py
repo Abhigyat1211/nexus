@@ -58,6 +58,21 @@ class Task(models.Model):
         ]
 
 
+class TaskDependency(models.Model):
+    # A row points from the dependent back to its prerequisite.
+    task = models.ForeignKey(Task, related_name="requirements", on_delete=models.PROTECT, db_index=False)
+    depends_on = models.ForeignKey(Task, related_name="downstream", on_delete=models.PROTECT, db_index=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["task", "depends_on"], name="dependency_unique"),
+            models.CheckConstraint(condition=~models.Q(task=models.F("depends_on")), name="dependency_not_self"),
+        ]
+        indexes = [models.Index(fields=["depends_on", "task"], name="dependency_reverse")]
+
+
 class Submission(models.Model):
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="submissions", db_index=False)
     attempt_number = models.PositiveIntegerField()
@@ -89,4 +104,44 @@ class Submission(models.Model):
                 condition=~Q(decision=Decision.REJECTED, feedback__regex=r"^\s*$"),
                 name="submission_rejection_feedback",
             ),
+        ]
+
+
+class TaskCollaborator(models.Model):
+    task = models.ForeignKey(Task, related_name="collaborators", on_delete=models.CASCADE, db_index=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, db_index=False)
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", on_delete=models.PROTECT)
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["task", "user"], name="task_collaborator_unique")]
+        indexes = [models.Index(fields=["user", "task"], name="collaborator_tasks")]
+
+
+class TaskContributor(models.Model):
+    # Append-only history survives reassignment and removal from the current roster.
+    task = models.ForeignKey(Task, related_name="contributors", on_delete=models.CASCADE, db_index=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    first_participated_at = models.DateTimeField()
+    first_role = models.CharField(max_length=12)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["task", "user"], name="task_contributor_unique"),
+            models.CheckConstraint(condition=Q(first_role__in=["OWNER", "COLLABORATOR"]), name="contributor_role"),
+        ]
+
+
+class SubmissionParticipant(models.Model):
+    submission = models.ForeignKey(Submission, related_name="participants", on_delete=models.CASCADE, db_index=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    participant_type = models.CharField(max_length=20)
+    captured_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["submission", "user"], name="attempt_participant_unique"),
+            models.CheckConstraint(condition=Q(participant_type__in=[
+                "OWNER", "COLLABORATOR", "FORMER_CONTRIBUTOR", "ATTACHMENT_UPLOADER"
+            ]), name="attempt_participant_type"),
         ]
