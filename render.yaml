@@ -22,6 +22,10 @@ services:
         value: config.settings.render
       - key: PYTHON_VERSION
         value: 3.14.6
+      - key: SSL_CERT_FILE
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: SSL_CERT_DIR
+        value: /etc/ssl/certs
       - key: VERCEL_HOST
         sync: false
       - key: INTERNAL_REDIS_URL

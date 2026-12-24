@@ -4,6 +4,8 @@ Nexus helps teams track work from assignment to independent approval. A team can
 
 **React 19 | Django REST Framework | PostgreSQL | Redis | Celery | Django Channels**
 
+[Live read-only API sample](https://nexus-api-bxd4.onrender.com/api/v1/demo/) · [Free hosting setup and limits](docs/free-demo.md)
+
 [Windows setup](#windows-setup) | [Start locally](#start-locally) | [Demo](#demo-workflow) | [API](#api-reference) | [Architecture](docs/architecture.md) | [Verification](docs/verification-2.md) | [Production](docs/production.md)
 
 ![Workspace dashboard with workload, blocked tasks and activity](docs/images/dashboard.png)
