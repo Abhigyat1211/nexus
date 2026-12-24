@@ -1,228 +1,195 @@
-# Nexus 2.0
+# Nexus
 
-Nexus helps teams track work from assignment to independent approval. A team can see which tasks are blocked, discuss changes in context and compare each submission with the feedback it received.
+A collaborative task management platform where teams plan work, track dependencies, collaborate in real time and review submissions before marking them complete.
 
-**React 19 | Django REST Framework | PostgreSQL | Redis | Celery | Django Channels**
+**React 19 · Django REST Framework · PostgreSQL · Redis · Celery · Django Channels · Tailwind CSS**
 
-[Live read-only API sample](https://nexus-api-bxd4.onrender.com/api/v1/demo/) · [Free hosting setup and limits](docs/free-demo.md)
+[Live Application](https://nexus-seven-lac-23.vercel.app/) · [Explore Demo](https://nexus-seven-lac-23.vercel.app/demo) · [API Documentation](docs/openapi.json) · [Architecture](docs/architecture.md)
 
-[Windows setup](#windows-setup) | [Start locally](#start-locally) | [Demo](#demo-workflow) | [API](#api-reference) | [Architecture](docs/architecture.md) | [Verification](docs/verification-2.md) | [Production](docs/production.md)
+> The application runs on free hosting infrastructure. The backend may take approximately a minute to wake up after inactivity. The read-only demo requires no registration.
 
-![Workspace dashboard with workload, blocked tasks and activity](docs/images/dashboard.png)
+![Nexus workspace dashboard showing task metrics, workload and recent activity](docs/images/dashboard.png)
 
-## What teams can do
+## What it does
 
-- **Plan a release.** [Dependency checks](docs/dependencies.md) prevent cycles and block work until prerequisites are approved.
-- **Work together.** [Owners and collaborators](docs/collaboration.md) can discuss tasks, mention teammates and attach [private files](docs/attachments.md) to submissions.
-- **Follow changes.** [Workspace chat](docs/realtime.md) supports live messages and reconnect recovery. An [inbox and scheduled reminders](docs/notifications.md) keep updates available after sign-out.
+- **Manage teams and workspaces** — Create independent workspaces, assign roles and control who can access or modify tasks.
+- **Plan and track work** — Assign owners and collaborators, establish task dependencies, monitor deadlines and identify blocked work.
+- **Review submissions** — Submit work for independent approval, request revisions and preserve the complete history of attempts and feedback.
+- **Collaborate in real time** — Discuss tasks through comments, mention teammates, exchange channel messages and receive notifications.
 
-[Dependency graph screenshot](docs/images/dependencies.png) | [Chat screenshot](docs/images/chat.png) | [Frontend guide](docs/frontend.md)
+## Engineering highlights
 
-## How it works
+### Concurrent approval handling
 
-- **Workspace permissions** — Admins assign tasks and manage access. Members can access tasks they own or collaborate on and related activity. The same person can have different roles across workspaces.
-- **Review history** — Rejection requires feedback. Each new attempt receives a distinct ID. Current and former contributors cannot review that task.
-- **Concurrency** — Django locks the workspace, task and attempt in order. The service checks the current role and attempt before committing the decision and activity together. A competing review receives HTTP 409.
-- **Search and reporting** — Filter by text, deadline, priority, assignee or status. Dashboard counts use scoped SQL aggregates and a 60-second cache with targeted invalidation after commit.
-- **Sessions** — Short-lived JWT access tokens stay in memory. Rotating refresh tokens use an HttpOnly cookie, explicit CSRF checks and a blacklist.
+Two administrators could review the same submission simultaneously. Nexus uses PostgreSQL row-level locking, atomic transactions and exact submission IDs to ensure only one decision succeeds. A competing review receives HTTP 409.
+
+[Review implementation](backend/tasks/services.py) · [Concurrency tests](backend/tests/test_tasks.py)
+
+### Reliable notification delivery
+
+A notification could be lost if a database transaction succeeds but message delivery fails. Nexus stores notification events alongside business changes using the transactional outbox pattern. Workers process committed events with retry and recovery mechanisms.
+
+[Outbox implementation](backend/events/outbox.py) · [Background tasks](backend/events/tasks.py)
+
+### Real-time communication
+
+WebSocket connections use short-lived, single-use authentication tickets. Redis distributes live events, while PostgreSQL stores message history so clients can recover missed messages after reconnecting.
+
+[WebSocket consumer](backend/chat/consumer.py) · [Authentication and rate limits](backend/chat/limits.py)
+
+### Private file handling
+
+Attachments undergo file-type, size, structural and SHA-256 integrity checks. Downloads revalidate access permissions, and submitted file versions remain linked to their original attempts. Production configuration supports ClamAV scanning.
+
+[Storage implementation](backend/attachments/storage.py) · [Attachment services](backend/attachments/services.py)
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[React + Vite] -->|REST API via Axios| B[Django REST Framework]
+    A <-->|WebSockets| C[Django Channels]
+    B --> D[(PostgreSQL)]
+    B --> E[(Redis)]
+    C --> D
+    C <--> E
+    F[Celery Beat] --> G[Redis Broker]
+    G --> H[Celery Workers]
+    H --> D
+    H --> E
+    B --> I[Private File Storage]
+```
+
+The diagram represents the full application architecture. The free hosted demo uses a lightweight background processing loop instead of dedicated Celery workers.
+
+## Task lifecycle
 
 ```mermaid
 flowchart LR
-    UI[React SPA] -->|Axios /api/v1/| API[Django REST Framework]
-    UI <-->|WebSocket| WS[Django Channels]
-    API --> DB[(PostgreSQL)]
-    WS --> DB
-    WS <--> Live[(Redis channel layer)]
-    API --> Cache[(Redis cache and quotas)]
-    API --> Files[Private files]
-    Beat[Celery Beat] --> Broker[(Redis broker)]
-    Broker --> Worker[Celery workers]
-    Worker --> DB
-    Worker --> Files
-    Worker --> Live
+    A[To Do] -->|Prerequisites approved| B[In Progress]
+    B -->|Submit work| C[Submitted]
+    C -->|Approve| D[Approved]
+    C -->|Reject with feedback| B
 ```
 
-See the [entity relationships and review sequence](docs/architecture.md) for the transaction boundaries.
+Each resubmission creates a separate attempt. Current and former contributors cannot review their own task. Task dependencies form a directed acyclic graph, with cycle detection preventing circular prerequisites.
 
-## Repository layout
+## Quick start
 
-| Directory | Responsibility |
-| --- | --- |
-| `backend/accounts`, `backend/workspaces` | User identity, JWT lifecycle, membership and permissions |
-| `backend/tasks`, `backend/activity` | Workflow services, attempts, filtering and audit events |
-| `backend/attachments` | Private storage, integrity checks, submission links and cleanup |
-| `backend/chat` | Workspace channels, message history, read cursors and WebSocket access |
-| `backend/comments`, `backend/events` | Task discussion, scoped mentions, transactional outbox, reminders and inbox |
-| `backend/dashboard` | Aggregation and cache invalidation |
-| `backend/common`, `backend/config` | Pagination, throttles, settings, routing and API schema |
-| `frontend/src` | React routes, pages, components, contexts, hooks, API client and styling |
-| `backend/tests`, `frontend/tests` | Database, API, browser and session tests |
-| `docs` | Technical design, OpenAPI export and verification records |
+### Prerequisites
 
-## Windows setup
+- Python 3.14 and Node.js 24
+- PostgreSQL 17
+- Redis or Memurai on Windows
+- Git
 
-Use PowerShell. Skip cloning and changing directory if already in the repository. No Docker is required. Verified with Python 3.14.6 x64, Node 24.19.0, npm 11.17.0 and native PostgreSQL 17 and Memurai services. On a fresh checkout use the following commands. Skip virtual environment creation if it already exists.
+Start PostgreSQL and Redis locally. Create a PostgreSQL role named `nexus` and two databases owned by that role, `nexus_dev` and `nexus_test`.
 
-```powershell
+### 1. Clone the repository
+
+```bash
 git clone https://github.com/Abhigyat1211/nexus.git
-Set-Location nexus
+cd nexus
+```
+
+### 2. Install dependencies
+
+**Windows — PowerShell**
+
+```powershell
 py -3.14 -m venv .venv
-$python = ".\.venv\Scripts\python.exe"
-& $python -m pip install -r backend/requirements.txt
-& $python -m pip check
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r backend/requirements.txt
 npm.cmd ci --prefix frontend
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-Get-Service *postgres*,*memurai*
+Copy-Item .env.example .env
 ```
 
-The explicit Python path avoids PowerShell activation policy changes. On a new machine install native PostgreSQL and Memurai, start both Windows services and use pgAdmin to create a login role nexus and two UTF-8 databases owned by it, nexus_dev and nexus_test. Skip creation for existing databases. Reserve nexus_test for disposable test data. Verify the role can create tables in both databases. The test runner may need CREATEDB if the test database does not exist.
+**macOS / Linux**
 
-### Private configuration
-
-Edit the root .env locally. Keep it outside Git and frontend code. Process variables take precedence. Set PGPASSWORD privately. Quote passwords containing spaces or # with single quotes. For a new checkout, generate missing keys with this command after copying the example.
-
-```powershell
-@'
-from pathlib import Path
-from secrets import token_urlsafe
-path = Path(".env")
-lines = path.read_text(encoding="utf-8").splitlines()
-for i, line in enumerate(lines):
-    if line in ("DJANGO_SECRET_KEY=", "JWT_SIGNING_KEY="):
-        lines[i] += token_urlsafe(64)
-path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-'@ | & $python -
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+npm ci --prefix frontend
+cp .env.example .env
 ```
 
-| Setting | Purpose |
-| --- | --- |
-| PGHOST, PGPORT, PGUSER, PGPASSWORD | Native PostgreSQL on localhost:5432 as nexus |
-| PGDATABASE, PGTESTDATABASE | Development database and explicit Django test database |
-| REDIS_URL, TEST_REDIS_URL | Memurai on localhost:6379, logical databases 0 and 1 with separate key prefixes. Reserve DB 1 for tests |
-| DJANGO_SECRET_KEY, JWT_SIGNING_KEY | Independent secrets for Django signing and bearer tokens |
-| CELERY_BROKER_URL, WS_REDIS_URL | Local Redis databases 2 and 4. Reserve 3 and 5 for isolated tests |
-| WS_ORIGINS | Exact allowed browser origins for WebSockets |
-| BUSINESS_TIME_ZONE | Asia/Kolkata calendar dates with timezone-aware timestamps |
-| DJANGO_SETTINGS_MODULE | manage.py defaults to config.settings.dev and selects config.settings.test for test. WSGI and ASGI default to config.settings.prod |
-| DJANGO_ALLOWED_HOSTS | Production only, comma-separated explicit hostnames without spaces |
+### 3. Configure the environment
 
-Production reads process variables directly. Supply fresh production credentials and keys, enforce HTTPS and configure the same public origin for API and UI. Debug is disabled and secure session, CSRF and refresh cookie flags are enabled. Local development permits HTTP on loopback. The Vite proxy preserves the original host for CSRF checks.
+Set `PGPASSWORD` in `.env`. Generate independent values for `DJANGO_SECRET_KEY` and `JWT_SIGNING_KEY` by running the following command twice.
 
-## Check and migrate
-
-Run from the root once credentials are set. Inspect existing tables and the plan before the first migration. Stop if the database contains an unrelated schema or previous auth migrations using a different user model.
-
-```powershell
-$python = ".\.venv\Scripts\python.exe"
-& $python backend/manage.py check
-& $python backend/manage.py check_services
-& $python backend/manage.py shell -c "from django.db import connection; print(connection.introspection.table_names())"
-& $python backend/manage.py makemigrations --check --dry-run
-& $python backend/manage.py migrate --plan
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(64))"
 ```
 
-For the intended database with a compatible plan, apply the checked-in migrations and verify them.
+Keep `.env` outside version control.
 
-```powershell
-& $python backend/manage.py migrate
-& $python backend/manage.py showmigrations
-& $python backend/manage.py migrate --check
+### 4. Start the backend
+
+Set the development settings module in your terminal.
+
+- Windows PowerShell — `$env:DJANGO_SETTINGS_MODULE="config.settings.dev"`
+- macOS / Linux — `export DJANGO_SETTINGS_MODULE=config.settings.dev`
+
+```bash
+python backend/manage.py check_services
+python backend/manage.py migrate
+python -m uvicorn config.asgi:application --app-dir backend --port 8000 --ws websockets-sansio --ws-max-size 16384 --no-proxy-headers
 ```
 
-## Start locally
+### 5. Start the frontend
 
-Start Django after migration in one PowerShell terminal at the repository root.
+In a separate terminal at the repository root:
 
-```powershell
-$env:DJANGO_SETTINGS_MODULE = "config.settings.dev"
-.\.venv\Scripts\python.exe -m uvicorn config.asgi:application --app-dir backend --host 127.0.0.1 --port 8000 --ws websockets-sansio --ws-max-size 16384 --ws-max-queue 32 --no-proxy-headers
+```bash
+npm run dev --prefix frontend
 ```
 
-Start Vite in a second terminal at the same root.
+Open `http://127.0.0.1:5173` locally. Swagger UI is available at `http://127.0.0.1:8000/api/docs/`.
 
-```powershell
-npm.cmd run dev --prefix frontend
+For background notifications, reminders and file maintenance, follow the [Celery startup guide](docs/notifications.md).
+
+## Testing
+
+Run the following from a fresh terminal with the virtual environment activated and `DJANGO_SETTINGS_MODULE` unset. Reserve `nexus_test` exclusively for disposable test data.
+
+```bash
+python backend/manage.py test backend/tests tests.live_smoke tests.worker_smoke tests.load_smoke --keepdb --noinput
+npm test --prefix frontend
+npm run lint --prefix frontend
+npm run build --prefix frontend
 ```
 
-Open http://127.0.0.1:5173/ and verify the development proxy in another terminal.
+| Verification | Result |
+|---|---|
+| Backend tests | 98 passed |
+| Frontend session tests | 3 passed |
+| ESLint | Passed |
+| Frontend production build | Passed |
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:5173/api/v1/health/
-```
+Backend coverage includes authentication, permissions, database constraints, concurrent reviews, dependency cycles, transaction rollback, caching, notifications and WebSocket communication.
 
-Use the [worker and scheduler commands](docs/notifications.md#windows-startup) for inbox delivery, reminders and file maintenance. Uvicorn serves both REST and WebSockets. Start tests in a fresh terminal so development settings do not override test isolation.
+## Tradeoffs and limitations
 
-Vite proxies /api and /ws to Django on port 8000. The development-only health route runs SELECT 1 and a short-lived Redis cache write/read. Both must pass for HTTP 200. A 503 identifies the failing dependency. Django runserver can fail its migration check before serving requests if PostgreSQL credentials are missing. Use Ctrl+C to stop each server.
+- Workspace-level locking simplifies consistency but can serialize unrelated writes within busy workspaces.
+- Dashboard caching reduces database queries but may briefly return stale metrics.
+- Application-level rate limiting is approximate under concurrency.
+- The free hosted deployment can experience cold starts and delayed background processing.
+- File uploads are disabled on the hosted demo. Local structural validation does not detect all malicious content. Production scanning requires a separately configured ClamAV installation.
+- The application has undergone local concurrency and integration testing. Large-scale production capacity has not been established.
 
-## Demo workflow
+## Documentation
 
-Explore the [read-only tour](http://127.0.0.1:5173/demo) without an account. For the interactive demo, run this command against the local development database. A fresh seed prompts for a demo-only password. Existing demo accounts keep their passwords and progress.
-
-```powershell
-.\.venv\Scripts\python.exe backend/manage.py seed_demo --release
-```
-
-| Account | Engineering | Release Lab | Research |
-| --- | --- | --- | --- |
-| mentor_alice | Admin | Admin | Member |
-| mentor_bob | Admin | Admin | Outside |
-| mentor_cara | Member | Member | Outside |
-| mentor_dana | Outside | Outside | Admin |
-
-1. Open **Release Lab** as Alice and Cara in separate browser profiles. In **Dependencies**, find the chain from **Review release API** to **Run integration checks** to **Publish release notes**. Alice sees the entire chain. Cara sees only tasks she participates in.
-2. As Alice, reject the API submission with feedback. As Cara, revise and resubmit. Approve the new attempt as Alice. Inspect both attempts and the newly unblocked checks.
-3. As Cara, start the checks. Mention Bob in a comment, attach a small trusted text file and submit. Bob collaborated on this task, so Alice must review it.
-4. Open **Chat** and follow the task link in **#general**. With workers running, check the inbox for mentions. Sign in as Dana to demonstrate workspace isolation.
-
-Omit `--release` for the original two-workspace demo. To add your own teammates, register them first and enter their exact usernames.
-
-## API reference
-
-All 55 product operations use `/api/v1/` and trailing slashes. Open [local Swagger UI](http://127.0.0.1:8000/api/docs/) or inspect the [OpenAPI contract](docs/openapi.json).
-
-| Group | Operations | Example |
-| --- | ---: | --- |
-| Public read-only tour | 1 | `GET demo/` |
-| Authentication | 6 | `GET auth/me/` |
-| Workspaces and membership | 8 | `POST workspaces/{id}/members/` |
-| Tasks and submissions | 10 | `POST workspaces/{id}/tasks/{task_id}/approve/` |
-| Collaborators and comments | 6 | `GET workspaces/{id}/tasks/{task_id}/comments/` |
-| Chat and live transport | 8 | `GET workspaces/{id}/channels/` |
-| Notifications | 6 | `GET notifications/unread-count/` |
-| Attachments | 5 | `GET workspaces/{id}/tasks/{task_id}/attachments/` |
-| Dependencies | 3 | `GET workspaces/{id}/dependency-graph/` |
-| Dashboard and activity | 2 | `GET workspaces/{id}/dashboard/` |
-
-The WebSocket endpoint `/ws/v1/realtime/` uses a one-time ticket. See the [transport contract](docs/realtime.md). Regenerate the REST schema from the repository root with `.\.venv\Scripts\python.exe backend/manage.py spectacular --format openapi-json --validate --fail-on-warn --file docs/openapi.json`.
-
-See the [authentication walkthrough](docs/auth.md), [workspace permissions](docs/workspaces.md) and [task examples](docs/tasks.md) for request bodies and role rules.
-
-## Verification
-
-**Use disposable test storage.** The runner uses local `nexus_test` and Redis DB 1. Tests can clear test rows even with `--keepdb`, which preserves the database itself.
-
-```powershell
-$python = ".\.venv\Scripts\python.exe"
-& $python backend/manage.py test backend/tests tests.live_smoke tests.worker_smoke tests.load_smoke --keepdb --noinput
-& $python backend/manage.py spectacular --validate --fail-on-warn --file "$env:TEMP/nexus-schema.yaml"
-npm.cmd run lint --prefix frontend
-npm.cmd test --prefix frontend
-npm.cmd run build --prefix frontend
-```
-
-Optional browser scenario with Chrome installed and port 5187 free. It starts Django and Vite with temporary accounts.
-
-```powershell
-& $python backend/manage.py test tests.browser_smoke --keepdb --noinput
-$env:NEXUS_V2 = "1"
-& $python backend/manage.py test tests.browser_smoke --keepdb --noinput
-Remove-Item Env:NEXUS_V2
-```
-
-## Design and tradeoffs
-
-- [Original 1.0 design](docs/technical-design.md) and [frontend architecture](docs/frontend.md)
-- [Caching, query measurements and rate limits](docs/backend-reads.md)
-- [Historical 1.0 verification report](docs/backend-verification.md) and [recorded output](docs/verification-output.txt)
-
-Workspace locking can queue unrelated writes within a busy team. Dashboard updates are request driven and may briefly show stale metrics. Dashboard cache failures can fall back to PostgreSQL, while a throttle store outage can return 503. Concurrent browser tabs can compete for refresh rotation. Issued access tokens can remain valid until expiry after logout.
+| Document | Contents |
+|---|---|
+| [Architecture](docs/architecture.md) | Entity relationships, workflow and concurrency |
+| [OpenAPI](docs/openapi.json) | REST API contract covering 55 operations |
+| [Authentication](docs/auth.md) | JWT rotation, cookies and CSRF |
+| [Task dependencies](docs/dependencies.md) | DAG validation and blocked tasks |
+| [Collaboration](docs/collaboration.md) | Participants, comments and mentions |
+| [Real-time communication](docs/realtime.md) | WebSocket protocol and reconnection |
+| [Notifications](docs/notifications.md) | Transactional outbox and background workers |
+| [Attachments](docs/attachments.md) | File validation, storage and recovery |
+| [Frontend](docs/frontend.md) | React architecture and request lifecycle |
+| [Verification](docs/verification-2.md) | Testing methodology and recorded results |
+| [Deployment](docs/free-demo.md) | Free hosting architecture and limitations |
